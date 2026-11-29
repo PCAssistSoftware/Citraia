@@ -401,7 +401,7 @@ class ChatPage:
                 self.kb_select.tooltip("Knowledge base for this chat")
                 self.kb_select.set_visibility(False)
                 self.input = (
-                    ui.textarea(placeholder="Type a message...")
+                    ui.textarea(placeholder="Type a message, or / for commands...")
                     .props("outlined dense autogrow input-style='max-height: 12rem'")
                     .classes("flex-grow")
                     .mark("message-input")
@@ -618,7 +618,7 @@ class ChatPage:
 
     def _show_drawing_mode(self) -> None:
         self.input.props(
-            f"placeholder='{'Describe the picture to draw...' if self._image_model else 'Type a message...'}'"
+            f"placeholder='{'Describe the picture to draw...' if self._image_model else 'Type a message, or / for commands...'}'"
         )
 
     async def _model_selected(self, event) -> None:
@@ -1239,7 +1239,7 @@ class ChatPage:
         else:
             self.send_button.props("icon=arrow_upward color=primary")
             self.send_tip.text = "Send (Enter)"
-            self.input.props('placeholder="Type a message..."')
+            self.input.props('placeholder="Type a message, or / for commands..."')
             self.model_select.enable()
         self._update_attach_state()
 

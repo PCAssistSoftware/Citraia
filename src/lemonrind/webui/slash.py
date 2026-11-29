@@ -31,7 +31,7 @@ class Command:
 COMMANDS = [
     Command("help", "/help", "List these commands"),
     Command("status", "/status", "Lemonade, the chosen model and how busy the server is"),
-    Command("models", "/models", "The models on the server, by kind"),
+    Command("models", "/models", "The models on the server, by type"),
     Command("model", "/model <name>", "Switch the chat model (part of the name is enough)"),
     Command("tools", "/tools", "The switched-on modules and the tools they give the assistant"),
     Command("memories", "/memories", "What the assistant remembers about you, numbered"),

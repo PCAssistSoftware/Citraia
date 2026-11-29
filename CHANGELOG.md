@@ -6,7 +6,7 @@ What changed in each version of the Python edition, newest first. Each entry is 
 
 ### Added
 
-- **Slash commands in the message box.** A message that starts with `/` is answered by the app itself, straight away, as a note in the chat that is not saved and never sent to the model: `/help`, `/status` (Lemonade, the chosen model, the server's load, memories and modules), `/models`, `/model <name>` (part of a name is enough), `/tools`, `/memories`, `/remember <fact>`, `/forget <number>` and `/new`. Typing `/` lists the commands that match, and the start of a name is enough (`/sta` runs `/status`). To send a message that really starts with a slash, begin it with `//`.
+- **Slash commands in the message box.** A message that starts with `/` is answered by the app itself, straight away, as a note in the chat that is not saved and never sent to the model: `/help`, `/status` (Lemonade, the chosen model, the server's load, memories and modules), `/models`, `/model <name>` (part of a name is enough), `/tools`, `/memories`, `/remember <fact>`, `/forget <number>` and `/new`. The message box hints at them ("Type a message, or / for commands..."), typing `/` lists the commands that match, and the start of a name is enough (`/sta` runs `/status`). To send a message that really starts with a slash, begin it with `//`.
 - **Memory packs.** Settings > Memory can export everything remembered to a small JSON file and import one again, skipping facts already remembered. A pack holds only the text, whether each fact is pinned and when it was first remembered; each fact's embedding is worked out again on import with the embedding model set then. The Blazor and Avalonia editions read and write the same format.
 
 ### Changed

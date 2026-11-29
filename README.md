@@ -161,7 +161,7 @@ These work with `lemonrind-web` (the web app) and `lemonrind` (the terminal chat
 ### Chatting
 
 - Streaming replies with a collapsible **thinking** panel for models that reason (it can open by default if you prefer), Markdown with tables and code, a Copy button, and a Stop button
-- A **model picker** grouped by kind (Chat, Image, Embedding, Other), read live from Lemonade, with an info button for the model's details and the real launch arguments, and a stopwatch while a
+- A **model picker** grouped by type (Chat, Image, Embedding, Other), read live from Lemonade, with an info button for the model's details and the real launch arguments, and a stopwatch while a
   model loads. Pick an image model and what you type is drawn as a picture
 - Statistics for each reply (tokens in and out, speed, time to first token) and for the chat, a **context ring** beside the Send button (hover for the numbers) whose breakdown uses Lemonade's own tokenizer, and
   progress shown while a long prompt is read, and a **usage screen** (tokens and speed over time, per model and per tool, from every request the app has saved)
