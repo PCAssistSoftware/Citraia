@@ -108,7 +108,7 @@ async def test_memory_commands_add_list_pin_and_forget(tmp_path: Path):
     db = Database(":memory:")
     console = ScriptedConsole(
         [
-            "/remember I live in Manchester",
+            "/remember I live in Norwich",
             "/memories",
             "/pin 1",
             "/forget 1",
@@ -129,7 +129,7 @@ async def test_memory_commands_add_list_pin_and_forget(tmp_path: Path):
 
     output = console.output
     assert "Remembered." in output
-    assert "1. " in output and "I live in Manchester" in output
+    assert "1. " in output and "I live in Norwich" in output
     assert "Pinned." in output
     assert "Forgotten." in output
     assert "Nothing is remembered yet." in output

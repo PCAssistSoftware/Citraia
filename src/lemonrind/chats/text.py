@@ -40,8 +40,8 @@ def auto_title(text: str, max_length: int = 50) -> str:
 def build_fts_query(text: str) -> str | None:
     """Turn what a person typed into a safe SQLite full-text (FTS5) query, or ``None`` if nothing usable.
 
-    Each word becomes a quoted prefix term, and the terms are combined with AND, so ``hik manch`` finds
-    chats that contain a word starting with "hik" *and* one starting with "manch". Quoting matters:
+    Each word becomes a quoted prefix term, and the terms are combined with AND, so ``hik norw`` finds
+    chats that contain a word starting with "hik" *and* one starting with "norw". Quoting matters:
     FTS5 has its own query syntax (``AND``, ``-``, ``*``, parentheses...), and passing raw user text
     could be misread as that syntax, or be a syntax error. Inside quotes the text is just words; a literal
     quote character is written as two quotes.

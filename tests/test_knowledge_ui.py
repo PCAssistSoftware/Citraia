@@ -49,7 +49,7 @@ async def test_kb_commands_create_fill_attach_and_remove(tmp_path: Path):
             "/kb",  # none yet
             "/kb new Handbook",
             f"/kb add {notes}",
-            "/kb note manchester city office",
+            "/kb note norwich city office",
             "/kb sources",
             "/kb remove 2",
             "/kb use none",

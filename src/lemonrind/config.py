@@ -79,7 +79,7 @@ class PersonaSettings(BaseModel):
     model_config = ConfigDict(validate_assignment=True)
 
     identity: str = ""  # e.g. "You are Max, a dry-witted assistant."
-    about_user: str = ""  # e.g. "I am Darren, a developer in Manchester."
+    about_user: str = ""  # e.g. "I am Darren, a developer in Norwich."
     # The choices are fixed lists so a typo in settings.json is caught when the file is read.
     tone: Literal["Default", "Casual", "Formal", "Warm", "Concise", "Direct", "Chat-like"] = (
         "Default"

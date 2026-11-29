@@ -1,8 +1,8 @@
 """Embedding vectors: storing them, and finding the ones closest in meaning.
 
 An *embedding* is a list of numbers (here 1024 of them) that a special model computes for a piece of text,
-so that texts with similar meaning get similar lists. "I live in Manchester" and "my home town is
-Manchester" end up close together; "I like pizza" ends up further away. "Close" is measured with
+so that texts with similar meaning get similar lists. "I live in Norwich" and "my home town is
+Norwich" end up close together; "I like pizza" ends up further away. "Close" is measured with
 **cosine similarity**: 1.0 means the same direction, around 0 means unrelated.
 
 A trick makes this cheap: if every vector is scaled to length 1 (*normalised*), cosine similarity is just

@@ -43,7 +43,7 @@ def test_an_unconfigured_persona_adds_nothing():
 def test_identity_and_about_you_come_first_then_the_base_prompt_then_the_style():
     settings = settings_with(
         identity="You are Max, a dry-witted assistant.",
-        about_user="I am Darren, a developer in Manchester.",
+        about_user="I am Darren, a developer in Norwich.",
         tone="Casual",
         emoji_usage="None",
     )
@@ -56,7 +56,7 @@ def test_identity_and_about_you_come_first_then_the_base_prompt_then_the_style()
         < prompt.index(BASE)
     )
     assert prompt.index(BASE) < prompt.index("Writing style:")
-    assert "I am Darren, a developer in Manchester." in prompt
+    assert "I am Darren, a developer in Norwich." in prompt
     assert prompt.count("\n\n") == 3  # four blocks, each separated by one blank line
 
 

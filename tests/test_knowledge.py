@@ -364,7 +364,7 @@ async def test_a_folder_is_one_source_and_one_bad_file_does_not_sink_the_rest(tm
     folder = tmp_path / "docs"
     (folder / "sub").mkdir(parents=True)
     (folder / "a.txt").write_text("pizza food", encoding="utf-8")
-    (folder / "sub" / "b.md").write_text("manchester city", encoding="utf-8")
+    (folder / "sub" / "b.md").write_text("norwich city", encoding="utf-8")
     (folder / "bad.pdf").write_bytes(b"nope")  # supported type but unreadable: skipped
     (folder / "ignored.exe").write_bytes(b"MZ")  # unsupported type: not even tried
 
@@ -403,7 +403,7 @@ async def test_a_website_and_pasted_text_are_ingested():
     kb = repo.create_kb("Work")
 
     page = await ingestor.add_website(kb.id, "https://example.com/menu")
-    note = await ingestor.add_text(kb.id, "", "manchester city")
+    note = await ingestor.add_text(kb.id, "", "norwich city")
     dead = await ingestor.add_website(kb.id, "ftp://nope")
 
     assert (page.status, page.source_type) == ("ready", "website")
@@ -422,7 +422,7 @@ async def attached_world(tmp_path: Path):
     _, repo, ingestor, module = make_world()
     kb = repo.create_kb("Handbook")
     await ingestor.add_text(kb.id, "menu.txt", "The canteen serves pizza food on Fridays.")
-    await ingestor.add_text(kb.id, "map.txt", "The office is in Manchester city centre.")
+    await ingestor.add_text(kb.id, "map.txt", "The office is in Norwich city centre.")
     return module, repo, kb
 
 
@@ -437,7 +437,7 @@ async def test_relevant_chunks_and_the_source_list_are_added_for_an_attached_kno
     assert "- menu.txt" in text and "- map.txt" in text  # the authoritative source list
     assert "[Source: menu.txt]\nThe canteen serves pizza food on Fridays." in text
     assert (
-        "Manchester" not in text.split("Relevant excerpts")[1]
+        "Norwich" not in text.split("Relevant excerpts")[1]
     )  # the unrelated chunk is not included
 
 

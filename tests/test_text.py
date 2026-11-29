@@ -35,7 +35,7 @@ def test_auto_title_of_nothing_is_the_default():
 
 
 def test_fts_query_quotes_every_word_as_a_prefix():
-    assert build_fts_query("hik manch") == '"hik"* "manch"*'
+    assert build_fts_query("hik norw") == '"hik"* "norw"*'
 
 
 def test_fts_query_neutralises_operators_and_quotes():
@@ -103,11 +103,11 @@ def test_highlight_parts_treats_typed_characters_literally():
 
 
 def test_parse_snippet_splits_on_the_marker_characters():
-    raw = f"...a half-day {SNIPPET_START}hike{SNIPPET_END} near Manchester, {SNIPPET_START}hik{SNIPPET_END}ing..."
+    raw = f"...a half-day {SNIPPET_START}hike{SNIPPET_END} near Norwich, {SNIPPET_START}hik{SNIPPET_END}ing..."
     assert parse_snippet(raw) == [
         ("...a half-day ", False),
         ("hike", True),
-        (" near Manchester, ", False),
+        (" near Norwich, ", False),
         ("hik", True),
         ("ing...", False),
     ]

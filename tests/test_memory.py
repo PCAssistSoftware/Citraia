@@ -45,7 +45,7 @@ def test_rank_orders_by_similarity_and_honours_the_limit():
 
 # Each "topic" is an axis of the pretend embedding space; a text scores on every topic whose words it uses.
 TOPICS = [
-    ("manchester", "live", "city", "town"),
+    ("norwich", "live", "city", "town"),
     ("pizza", "food", "eat"),
     ("darren", "name"),
     ("metric", "units"),
@@ -175,7 +175,7 @@ async def test_pinned_facts_go_into_the_stable_context_and_nothing_when_there_ar
 
 async def test_turn_context_adds_only_related_unpinned_facts():
     module, _, _ = make_module()
-    await module.save_fact("The user lives in Manchester.", pinned=False)
+    await module.save_fact("The user lives in Norwich.", pinned=False)
     await module.save_fact("The user likes pizza.", pinned=False)
     await module.save_fact(
         "The user lives in a city.", pinned=True
@@ -184,8 +184,7 @@ async def test_turn_context_adds_only_related_unpinned_facts():
     context = await module.turn_context("Which town do I live in?", chat=NO_CHAT)
 
     assert (
-        context
-        == "Possibly relevant things you know about the user:\n- The user lives in Manchester."
+        context == "Possibly relevant things you know about the user:\n- The user lives in Norwich."
     )
     assert await module.turn_context("Tell me a joke.", chat=NO_CHAT) == ""
 
@@ -193,8 +192,8 @@ async def test_turn_context_adds_only_related_unpinned_facts():
 async def test_a_near_duplicate_fact_is_not_saved_twice():
     module, repo, _ = make_module()
 
-    first = await module.save_fact("The user lives in Manchester.", pinned=False)
-    second = await module.save_fact("The user lives in the city of Manchester town.", pinned=True)
+    first = await module.save_fact("The user lives in Norwich.", pinned=False)
+    second = await module.save_fact("The user lives in the city of Norwich town.", pinned=True)
     third = await module.save_fact("The user likes pizza.", pinned=False)
 
     assert first is not None and second is None and third is not None
@@ -206,9 +205,9 @@ async def test_editing_a_fact_updates_its_embedding():
     memory = await module.save_fact("The user likes pizza.", pinned=False)
     assert memory is not None
 
-    await module.edit_fact(memory.id, "The user lives in Manchester.")
+    await module.edit_fact(memory.id, "The user lives in Norwich.")
 
-    assert "Manchester" in await module.turn_context("which town do I live in", chat=NO_CHAT)
+    assert "Norwich" in await module.turn_context("which town do I live in", chat=NO_CHAT)
     assert await module.turn_context("any food I eat", chat=NO_CHAT) == ""
 
 
@@ -216,14 +215,14 @@ async def test_without_an_embedding_model_facts_are_kept_but_not_searchable_unti
     client = FakeMemoryClient(with_embedding_model=False)
     module, repo, _ = make_module(client)
 
-    saved = await module.save_fact("The user lives in Manchester.", pinned=False)
+    saved = await module.save_fact("The user lives in Norwich.", pinned=False)
     assert saved is not None and not saved.has_embedding
     assert await module.turn_context("which town do I live in", chat=NO_CHAT) == ""
 
     client.with_embedding_model = True  # Lemonade now has one
     module._embedder.reset()
     assert await module.embed_missing() == 1
-    assert "Manchester" in await module.turn_context("which town do I live in", chat=NO_CHAT)
+    assert "Norwich" in await module.turn_context("which town do I live in", chat=NO_CHAT)
 
 
 async def test_learning_after_a_turn_saves_the_extracted_facts():
@@ -262,16 +261,16 @@ async def test_the_remember_and_recall_tools():
     tools = {tool.name: tool for tool in module.get_tools()}
 
     saved = await tools["remember"].run(
-        '{"fact": "The user lives in Manchester.", "always_include": true}'
+        '{"fact": "The user lives in Norwich.", "always_include": true}'
     )
-    again = await tools["remember"].run('{"fact": "The user lives in Manchester city."}')
+    again = await tools["remember"].run('{"fact": "The user lives in Norwich city."}')
     empty = await tools["remember"].run('{"fact": " "}')
     recalled = await tools["recall"].run('{"query": "which town"}')
 
     assert saved.content == "Remembered."
     assert "already remember" in again.content
     assert empty.is_error
-    assert "- The user lives in Manchester. (always known)" in recalled.content
+    assert "- The user lives in Norwich. (always known)" in recalled.content
 
 
 async def test_recall_with_nothing_stored():

@@ -215,7 +215,7 @@ async def test_memory_flows_from_one_chat_into_the_next():
     db = Database(":memory:")
     client = FakeMemoryClient(
         extraction=json.dumps(
-            {"facts": [{"content": "The user lives in Manchester.", "pinned": False}]}
+            {"facts": [{"content": "The user lives in Norwich.", "pinned": False}]}
         )
     )
     registry = build_registry(settings, Path("data"), db=db, client=client)  # type: ignore[arg-type]
@@ -230,7 +230,7 @@ async def test_memory_flows_from_one_chat_into_the_next():
         tools=registry,
         context=registry,
     )
-    await first.send("I live in Manchester")
+    await first.send("I live in Norwich")
     await first.drain()
 
     second = Conversation(
@@ -243,7 +243,7 @@ async def test_memory_flows_from_one_chat_into_the_next():
     )
     await second.send("Which town do I live in?")
 
-    assert "The user lives in Manchester." in streamer.requests[-1][-1]["content"]
+    assert "The user lives in Norwich." in streamer.requests[-1][-1]["content"]
     memory = next(m for m in registry.modules if isinstance(m, MemoryModule))
     assert len(memory.repo.list_all()) == 1
 

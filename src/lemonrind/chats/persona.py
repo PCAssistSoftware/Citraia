@@ -3,7 +3,7 @@
 Three kinds of settings (``PersonaSettings`` in ``config.py``) are turned into the *base* system prompt:
 
 * **Identity**: who the assistant is ("You are Max, a dry-witted assistant with a dash of sarcasm.");
-* **About you**: what it should know about the person it talks to ("I am Darren, a developer in Manchester.");
+* **About you**: what it should know about the person it talks to ("I am Darren, a developer in Norwich.");
 * **Writing style**: a tone, a length, how much emoji, a vocabulary level, formatting and habits to avoid (switches), and
   any free-text custom instructions.
 

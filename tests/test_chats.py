@@ -93,11 +93,11 @@ def test_messages_round_trip_with_reasoning_and_stats(repo: ChatRepository):
 
 def test_first_user_message_names_the_chat_once(repo: ChatRepository):
     session = repo.create_session()
-    repo.add_message(session.id, "user", "Plan a weekend hike near Manchester")
-    assert must(repo.get_session(session.id)).title == "Plan a weekend hike near Manchester"
+    repo.add_message(session.id, "user", "Plan a weekend hike near Norwich")
+    assert must(repo.get_session(session.id)).title == "Plan a weekend hike near Norwich"
 
     repo.add_message(session.id, "user", "Something completely different")
-    assert must(repo.get_session(session.id)).title == "Plan a weekend hike near Manchester"
+    assert must(repo.get_session(session.id)).title == "Plan a weekend hike near Norwich"
 
 
 def test_a_chat_with_its_own_title_is_not_renamed(repo: ChatRepository):
@@ -187,7 +187,7 @@ def test_tags_are_shared_case_insensitive_and_idempotent(repo: ChatRepository):
 @pytest.fixture
 def library(repo: ChatRepository) -> ChatRepository:
     hike = repo.create_session("Weekend hike ideas")
-    repo.add_message(hike.id, "user", "Suggest a half-day hike near Manchester")
+    repo.add_message(hike.id, "user", "Suggest a half-day hike near Norwich")
     repo.add_message(hike.id, "assistant", "Try Lyme Park to Bowstones.")
     regex = repo.create_session("Regex help")
     repo.add_message(regex.id, "user", "A regex for UK postcodes please")
@@ -267,12 +267,12 @@ def test_a_snippet_never_shows_the_path_in_a_picture_marker(repo: ChatRepository
 
 
 def test_message_search_matches_word_beginnings(library: ChatRepository):
-    assert titles(library.search("manch")) == {"Weekend hike ideas"}  # start of "Manchester"
-    assert library.search("chester") == []  # middle of a word does not match message text
+    assert titles(library.search("norw")) == {"Weekend hike ideas"}  # start of "Norwich"
+    assert library.search("wich") == []  # middle of a word does not match message text
 
 
 def test_several_words_must_all_match(library: ChatRepository):
-    assert titles(library.search("hike manchester")) == {"Weekend hike ideas"}
+    assert titles(library.search("hike norwich")) == {"Weekend hike ideas"}
     assert library.search("hike postcodes") == []
 
 

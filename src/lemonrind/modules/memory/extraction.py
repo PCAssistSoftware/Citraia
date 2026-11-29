@@ -50,7 +50,7 @@ conversation with an AI assistant.
 Only extract facts that would still be true and useful in future, unrelated conversations: stable \
 preferences, identity details (name, role, location), ongoing projects, working style. Write each fact as \
 one short, self-contained sentence about the user, for example "The user's name is Darren." or "The user \
-lives in Manchester." Do not extract facts about the assistant, one-off requests, or transient details. If \
+lives in Norwich." Do not extract facts about the assistant, one-off requests, or transient details. If \
 nothing durable was said, return an empty list.
 
 Critical: only extract something the user stated in their own words, about themselves. Never extract \
