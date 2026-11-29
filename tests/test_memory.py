@@ -9,7 +9,7 @@ import pytest
 
 from lemonrind.config import Settings
 from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.models import ModelInfo
+from lemonrind.lemonade.models import Health, ModelInfo
 from lemonrind.modules.memory import MemoryModule, MemoryRepository
 from lemonrind.modules.memory.extraction import build_messages, parse_facts
 from lemonrind.storage import Database
@@ -58,6 +58,9 @@ class FakeMemoryClient:
         self.extraction = extraction
         self.extraction_error: Exception | None = None
         self.extraction_calls: list[list[dict]] = []
+
+    async def health(self) -> Health:
+        return Health(status="ok")  # no chat model loaded: knowledge base summaries wait
 
     async def list_models(self, *, downloaded_only: bool = True) -> list[ModelInfo]:
         if not self.with_embedding_model:

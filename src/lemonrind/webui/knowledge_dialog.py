@@ -22,7 +22,7 @@ import asyncio
 import shutil
 import sqlite3
 import tempfile
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 
 from nicegui import ui
@@ -38,7 +38,7 @@ from lemonrind.modules.knowledge import (
     Source,
     copy_database,
 )
-from lemonrind.modules.knowledge.extract import SUPPORTED_EXTENSIONS
+from lemonrind.modules.knowledge.extract import SUPPORTED_EXTENSIONS, ExtractionError
 from lemonrind.modules.knowledge.pictures import PICTURE_EXTENSIONS, data_url, is_picture
 from lemonrind.webui.dialogs import ask_confirm, ask_name_and_description
 from lemonrind.webui.inspectors import make_dialog
@@ -62,9 +62,15 @@ def format_size(size: int) -> str:
     return f"{size} bytes"
 
 
-def build_knowledge(module: KnowledgeModule, conversation: Conversation) -> None:
-    """Draw the section into the current container (the Settings dialog puts it in a panel)."""
+def build_knowledge(
+    module: KnowledgeModule, conversation: Conversation, save: Callable[[], None] | None = None
+) -> None:
+    """Draw the section into the current container (the Settings dialog puts it in a panel).
+
+    ``save`` writes the settings file; the summaries switch at the top is saved at once with it.
+    """
     repo = module.repo
+    ingestor = module.ingestor
     running: set[asyncio.Task] = set()
     ignore_change = False  # set while the code (not the user) changes the drop-down
 
@@ -287,9 +293,11 @@ def build_knowledge(module: KnowledgeModule, conversation: Conversation) -> None
                         source.error
                     ):  # something was left out, such as pictures the loaded model could not read
                         ui.label(source.error).classes("text-caption lr-warn")
+                    summary_status(source)
                 else:
                     ui.label(source.error or "Failed").classes("text-caption text-negative")
-            if source.status == "ingesting":
+            busy = source.id in ingestor.checking or source.id in ingestor.summarising
+            if source.status == "ingesting" or busy:
                 ui.spinner(size="sm")
             if (
                 source.source_type == "file"
@@ -297,9 +305,78 @@ def build_knowledge(module: KnowledgeModule, conversation: Conversation) -> None
                 and is_picture(Path(source.reference))
             ):
                 picture_buttons(source)
+            elif source.status == "ready" and not busy:
+                document_buttons(source)
             ui.button(icon="delete", on_click=lambda s=source: remove(s)).props(
                 "flat dense round color=negative"
             ).tooltip("Remove this source")
+
+    # --- summaries and checking a folder again ---------------------------------------------------------
+
+    def summary_status(source: Source) -> None:
+        """A line under the source: summaries being written, or why some are missing."""
+        if source.id in ingestor.checking:
+            ui.label("Checking the folder for changes...").classes("text-caption lr-warn")
+        elif source.id in ingestor.summarising:
+            ui.label("Writing summaries...").classes("text-caption lr-muted")
+        elif source.summary_note and ingestor.pending_summaries(source.id):
+            ui.label(source.summary_note).classes("text-caption lr-warn").mark("kb-summary-note")
+
+    def document_buttons(source: Source) -> None:
+        documents = repo.documents(source.id)
+        written = [d for d in documents if d.summary]
+        if source.source_type == "folder":
+            ui.button("Check for changes", on_click=lambda s=source: check(s)).props(
+                "flat dense no-caps"
+            ).tooltip("Read new and changed files in the folder again, and drop deleted ones").mark(
+                "kb-check-folder"
+            )
+        if written:
+            label = "View summary" if len(documents) == 1 else f"View summaries ({len(written)})"
+            ui.button(label, on_click=lambda s=source: view_summaries(s)).props(
+                "flat dense no-caps"
+            ).mark("kb-view-summaries")
+        if ingestor.pending_summaries(source.id):
+            ui.button("Summarise", on_click=lambda s=source: summarise(s)).props(
+                "flat dense no-caps"
+            ).tooltip("Write the missing summaries with the chat model that is loaded now").mark(
+                "kb-summarise"
+            )
+
+    def view_summaries(source: Source) -> None:
+        # Made on the page itself, not inside this refreshable list: a redraw of the list would delete it.
+        with ui.context.client.layout:
+            dialog, body = make_dialog(
+                source.display_name,
+                "Summaries written by a chat model. Each is searched along with the document's own text.",
+            )
+            with body:
+                for document in repo.documents(source.id):
+                    if not document.summary:
+                        continue
+                    if document.label:
+                        ui.label(document.label).classes("text-weight-medium q-mt-sm")
+                    ui.label(document.summary).classes("lr-tool-text")
+        dialog.open()
+
+    def summarise(source: Source) -> None:
+        in_background(ingestor.summarise_source(source.kb_id, source.id))
+        sources.refresh()
+
+    def check(source: Source) -> None:
+        in_background(do_check(source))
+        sources.refresh()
+
+    async def do_check(source: Source) -> None:
+        try:
+            changes = await ingestor.check_folder(source.kb_id, source.id)
+        except (ExtractionError, LemonadeError) as error:
+            with status_box:
+                ui.notify(str(error), type="warning", multi_line=True, close_button="✕")
+        else:
+            with status_box:
+                ui.notify(f"{source.display_name}: {changes.summary}", type="positive")
+        sources.refresh()
 
     def picture_buttons(source: Source) -> None:
         """A picture is stored as what a vision model wrote about it: let the person read that, or have it redone."""
@@ -347,8 +424,12 @@ def build_knowledge(module: KnowledgeModule, conversation: Conversation) -> None
         """Redraw the list while anything is still being read, and once more when it has finished."""
         nonlocal was_busy
         kb_id = attached_id()
-        busy = bool(running) or (
-            kb_id is not None and any(s.status == "ingesting" for s in repo.list_sources(kb_id))
+        busy = (
+            bool(running)
+            or bool(ingestor.checking or ingestor.summarising)
+            or (
+                kb_id is not None and any(s.status == "ingesting" for s in repo.list_sources(kb_id))
+            )
         )
         if busy or was_busy:
             sources.refresh()
@@ -408,6 +489,22 @@ def build_knowledge(module: KnowledgeModule, conversation: Conversation) -> None
         ui.label(
             "Collections of your own documents. The one chosen here is attached to this chat: the parts of "
             "it that match each message you send are shown to the assistant."
+        ).classes("text-caption lr-muted")
+        knowledge_settings = module.settings.modules.knowledge
+
+        def summarise_changed(event) -> None:
+            knowledge_settings.summarise = bool(event.value)
+            if save is not None:
+                save()
+
+        ui.switch(
+            "Write a short summary of each document when it is added",
+            value=knowledge_settings.summarise,
+            on_change=summarise_changed,
+        ).mark("kb-summarise-switch")
+        ui.label(
+            "Written in the background by a chat model that is already loaded (one is never loaded for this), and "
+            "searched along with the documents, which helps broad questions. Saved at once."
         ).classes("text-caption lr-muted")
 
         with ui.row().classes("w-full items-center no-wrap gap-1 q-mt-sm"):

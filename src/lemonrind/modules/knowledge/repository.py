@@ -89,7 +89,22 @@ KB_MIGRATIONS: list[str] = [
     ALTER TABLE sources ADD COLUMN picture_text TEXT;
     ALTER TABLE sources ADD COLUMN picture_image BLOB;
     """,
+    # 3: one row per document of a source (each file of a folder; the single document of any other source), with a
+    # hash of the file to notice changes when a folder is checked again, and the summary a chat model wrote of it.
+    # A summary is also stored as a chunk with chunk_index -1, so it is searched like the rest.
+    """
+    CREATE TABLE documents (
+        source_id   TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+        label       TEXT NOT NULL,             -- the file inside a folder source; '' for any other source
+        fingerprint TEXT NOT NULL DEFAULT '',  -- SHA-256 of the file ('' = not known)
+        summary     TEXT,
+        PRIMARY KEY (source_id, label)
+    );
+    ALTER TABLE sources ADD COLUMN summary_note TEXT;  -- why summaries are missing (no chat model loaded, say)
+    """,
 ]
+
+SUMMARY_INDEX = -1  # the chunk_index of a document's summary chunk
 
 
 class DuplicateNameError(ValueError):
@@ -131,6 +146,16 @@ class Source:
     picture_text: str | None = (
         None  # what the vision model wrote about a picture; None for other sources
     )
+    summary_note: str | None = None  # why some summaries are missing, if any are
+
+
+@dataclass(frozen=True, slots=True)
+class Document:
+    """One document of a source: a file of a folder (``label`` is its path inside it), or the source itself (``""``)."""
+
+    label: str
+    fingerprint: str
+    summary: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,7 +200,7 @@ def file_name_for(kb_id: str, name: str) -> str:
     return f"{slug}-{kb_id[:8]}{EXTENSION}"
 
 
-_SOURCE_SELECT = "SELECT id, source_type, reference, display_name, status, error, chunk_count, created_at, picture_text FROM sources"
+_SOURCE_SELECT = "SELECT id, source_type, reference, display_name, status, error, chunk_count, created_at, picture_text, summary_note FROM sources"
 
 
 def _peek(path: Path) -> dict[str, str]:
@@ -280,6 +305,7 @@ def _source_from_row(kb_id: str, row: sqlite3.Row) -> Source:
         chunk_count=row["chunk_count"],
         created_at=datetime.fromisoformat(row["created_at"]),
         picture_text=row["picture_text"],
+        summary_note=row["summary_note"],
     )
 
 
@@ -573,6 +599,7 @@ class KnowledgeRepository:
         if file := self._file_of_source(source_id):
             with file.db.transaction() as conn:
                 conn.execute("DELETE FROM chunks WHERE source_id = ?", (source_id,))
+                conn.execute("DELETE FROM documents WHERE source_id = ?", (source_id,))
                 conn.execute(
                     "UPDATE sources SET status = 'failed', error = ?, chunk_count = 0 WHERE id = ?",
                     (error, source_id),
@@ -667,6 +694,118 @@ class KnowledgeRepository:
             (source_id,),
         )
         return [row["label"] for row in rows]
+
+    # --- documents: what a folder check compares, and their summaries ------------------------------------
+
+    def record_document(self, source_id: str, label: str, fingerprint: str) -> None:
+        """Note a document of a source and the hash of its file. A changed hash drops its old summary."""
+        if file := self._file_of_source(source_id):
+            with file.db.transaction() as conn:
+                conn.execute(
+                    "INSERT INTO documents (source_id, label, fingerprint) VALUES (?, ?, ?)"
+                    " ON CONFLICT(source_id, label) DO UPDATE SET fingerprint = excluded.fingerprint,"
+                    " summary = CASE WHEN documents.fingerprint = excluded.fingerprint THEN documents.summary END",
+                    (source_id, label, fingerprint),
+                )
+
+    def documents(self, source_id: str) -> list[Document]:
+        """Every document of a source. Sources from before documents were recorded are worked out from their chunks."""
+        file = self._file_of_source(source_id)
+        if file is None:
+            return []
+        rows = file.db.conn.execute(
+            "SELECT label, fingerprint, summary FROM documents WHERE source_id = ? ORDER BY label",
+            (source_id,),
+        ).fetchall()
+        known = {
+            row["label"]: Document(row["label"], row["fingerprint"], row["summary"]) for row in rows
+        }
+        for row in file.db.conn.execute(
+            "SELECT DISTINCT label FROM chunks WHERE source_id = ? AND chunk_index >= 0",
+            (source_id,),
+        ):
+            known.setdefault(row["label"], Document(row["label"], "", None))
+        return [known[label] for label in sorted(known)]
+
+    def document_text(self, source_id: str, label: str, max_words: int) -> tuple[str, bool]:
+        """A document's text put back together from its chunks, at most ``max_words`` words; and whether it was cut."""
+        file = self._file_of_source(source_id)
+        if file is None:
+            return "", False
+        rows = file.db.conn.execute(
+            "SELECT content FROM chunks WHERE source_id = ? AND label = ? AND chunk_index >= 0"
+            " ORDER BY chunk_index",
+            (source_id, label),
+        )
+        words: list[str] = []
+        for row in rows:
+            words.extend(row["content"].split())
+            if len(words) > max_words:
+                return " ".join(words[:max_words]), True
+        return " ".join(words), False
+
+    def set_summary(
+        self,
+        kb_id: str,
+        source_id: str,
+        label: str,
+        summary: str,
+        searchable: str,
+        embedding: Sequence[float],
+        *,
+        model: str,
+    ) -> None:
+        """Keep a document's summary, and store ``searchable`` (the summary with its document's name) as its chunk."""
+        file = self._file(kb_id)
+        with file.db.transaction() as conn:
+            conn.execute(
+                "DELETE FROM chunks WHERE source_id = ? AND label = ? AND chunk_index = ?",
+                (source_id, label, SUMMARY_INDEX),
+            )
+            conn.execute(
+                "INSERT INTO documents (source_id, label, summary) VALUES (?, ?, ?)"
+                " ON CONFLICT(source_id, label) DO UPDATE SET summary = excluded.summary",
+                (source_id, label, summary),
+            )
+        self.add_chunks(
+            kb_id, source_id, SUMMARY_INDEX, [searchable], [embedding], label, model=model
+        )
+
+    def set_summary_note(self, source_id: str, note: str | None) -> None:
+        if file := self._file_of_source(source_id):
+            with file.db.transaction() as conn:
+                conn.execute("UPDATE sources SET summary_note = ? WHERE id = ?", (note, source_id))
+
+    def remove_document(self, source_id: str, label: str) -> None:
+        """Forget one document of a source: its chunks, its summary and its record."""
+        if file := self._file_of_source(source_id):
+            with file.db.transaction() as conn:
+                conn.execute(
+                    "DELETE FROM chunks WHERE source_id = ? AND label = ?", (source_id, label)
+                )
+                conn.execute(
+                    "DELETE FROM documents WHERE source_id = ? AND label = ?", (source_id, label)
+                )
+
+    def next_chunk_index(self, source_id: str) -> int:
+        file = self._file_of_source(source_id)
+        if file is None:
+            return 0
+        row = file.db.conn.execute(
+            "SELECT COALESCE(MAX(chunk_index), -1) + 1 FROM chunks WHERE source_id = ?",
+            (source_id,),
+        ).fetchone()
+        return int(row[0])
+
+    def count_chunks(self, source_id: str) -> int:
+        """How many chunks of its documents a source has (summaries not counted)."""
+        file = self._file_of_source(source_id)
+        if file is None:
+            return 0
+        row = file.db.conn.execute(
+            "SELECT COUNT(*) FROM chunks WHERE source_id = ? AND chunk_index >= 0", (source_id,)
+        ).fetchone()
+        return int(row[0])
 
     def searchable_chunks(self, kb_id: str) -> list[tuple[Chunk, np.ndarray]]:
         """Every chunk of the knowledge base's *ready* sources, with its embedding."""

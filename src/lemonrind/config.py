@@ -174,6 +174,9 @@ class KnowledgeSettings(BaseModel):
     # chunks are longer and more varied than a memory sentence, so their scores run lower than memory's.
     max_chunks: int = Field(default=4, ge=1, le=20)
     min_similarity: float = Field(default=0.35, ge=0.0, le=1.0)
+    # After a document is added, a chat model that is already loaded writes a short summary of it in the background.
+    # The summary is searched like the chunks, which helps broad questions ("what is in my garden notes?").
+    summarise: bool = True
 
 
 class McpSettings(BaseModel):

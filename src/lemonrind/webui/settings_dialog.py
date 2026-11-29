@@ -232,7 +232,11 @@ async def open_settings(
                                     live_screen(
                                         "knowledge",
                                         KnowledgeModule,
-                                        lambda m: build_knowledge(m, conversation),  # type: ignore[arg-type]
+                                        lambda m: build_knowledge(
+                                            m,  # type: ignore[arg-type]
+                                            conversation,
+                                            context.save_settings,
+                                        ),
                                     )
                                 case "mcp":
                                     live_screen("mcp", McpModule, lambda m: build_mcp(m))  # type: ignore[arg-type]

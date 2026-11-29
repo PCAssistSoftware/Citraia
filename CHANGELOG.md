@@ -2,6 +2,13 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.2.23 - 29-11-2026
+
+### Added
+
+- **Check a folder for changes.** A folder in a knowledge base has a Check for changes button. Only files that are new or have changed since they were read (each file's contents are compared by a hash) are read again, files deleted from the folder are dropped, and the rest are left as they are. It reports what it found, for example "1 new, 1 changed, 1 removed, 37 unchanged". A folder added before this version has no hashes yet, so its first check reads every file again.
+- **Summaries of documents.** After a file, folder, web page or note is added to a knowledge base, a chat model that is already loaded writes a short summary of each document in the background, so the knowledge base can be used straight away. A model is never loaded for this. With none loaded, the source says so and a Summarise button writes the missing summaries later. Summaries are searched along with the documents, which helps broad questions ("what is in my garden notes?"), and View summaries shows them. A switch at the top of Settings > Knowledge bases turns summaries off. Pictures are not summarised: their text is already a description.
+
 ## 0.2.22 - 29-11-2026
 
 ### Added

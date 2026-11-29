@@ -77,6 +77,12 @@ class NullMemoryClient:
     async def complete_json(self, messages, model, *, schema_name, schema) -> str:
         return '{"facts": []}'
 
+    async def health(self):
+        """Nothing loaded: knowledge base summaries wait (see modules/knowledge/summaries.py)."""
+        from lemonrind.lemonade.models import Health
+
+        return Health(status="ok")
+
 
 async def open_section(user: User, key: str) -> None:
     """Open Settings and choose one of its sections in the navigation, as a user would."""
