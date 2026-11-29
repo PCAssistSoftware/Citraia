@@ -172,6 +172,7 @@ These work with `lemonrind-web` (the web app) and `lemonrind` (the terminal chat
   log and Lemonade's own server log, with level and text filters, pause and copy
 - Light and dark themes, side panels you can resize by dragging, and a layout that works on a phone
 - An animated holographic cat avatar that shows what the assistant is doing: listening while you type, thinking, speaking as the reply arrives, and asleep when no model is loaded. Choose Genie, Jess or Sid, and whether it sits at the top of the chat list or the stats panel, in Settings > Interface
+- **Slash commands** in the message box, answered by the app itself at once (never sent to the model, so they cost nothing and work with no model loaded): `/help`, `/status`, `/models`, `/model <name>`, `/tools`, `/memories`, `/remember <fact>`, `/forget <number>` and `/new`. Typing `/` lists them; start a message with `//` to send one that really begins with a slash
 
 ### Modules
 
@@ -184,7 +185,7 @@ Every capability beyond the chat is a module you switch on or off in **Settings 
 | **Web reader** | reads one page (the direct reader refuses private network addresses and checks every redirect), or crawls a site when a Firecrawl key is set |
 | **File system** | reads and writes files in a workspace folder and any extra folders you allow; writes ask first and show what will change |
 | **Coder** | finds, searches, outlines, reads and edits the files of a project folder; edits must match exactly once, are syntax-checked (Python, C#, JSON, TOML, XML; Visual Basic gets a warning) and show a diff before you approve them |
-| **Memory** | learns lasting facts about you from your messages and recalls the relevant ones in later chats; reviewable, editable and pinnable in Settings |
+| **Memory** | learns lasting facts about you from your messages and recalls the relevant ones in later chats; ask it to "remember that..." and it saves the fact at once. Reviewable, editable and pinnable in Settings, and exportable as a **memory pack** (a small JSON file) to import into another copy of Lemon Rind, Python or .NET |
 | **Knowledge bases** | answers from your own documents: files, folders, web pages, notes and pictures (read by the vision model that is loaded), searched by meaning and attached per chat. Each one is a single `.kb` file you can download and add on another computer without re-reading the documents; if the other computer uses a different embedding model, one button re-embeds it |
 | **MCP servers** | uses tools from other programs through the Model Context Protocol; paste a server's JSON to add it, and each new server asks permission before each tool use |
 | **Images** | draws pictures with an image model on Lemonade, asking first; Save and Copy buttons sit under each picture |

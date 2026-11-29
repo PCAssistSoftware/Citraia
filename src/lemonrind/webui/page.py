@@ -58,11 +58,14 @@ from lemonrind.lemonade.selection import (
 )
 from lemonrind.modules import ImagesModule, KnowledgeModule, McpModule, SchedulerModule
 from lemonrind.modules.knowledge import OPTION_KEY as KNOWLEDGE_OPTION
+from lemonrind.modules.memory import MemoryModule
 from lemonrind.modules.plan import PLAN_TOOL, plan_from_arguments
 from lemonrind.modules.tool import ToolError
+from lemonrind.webui import slash
 from lemonrind.webui.avatar import Avatar
 from lemonrind.webui.bubbles import (
     AssistantBubble,
+    add_command_note,
     add_date_divider,
     add_summary_marker,
     add_user_message,
@@ -170,6 +173,15 @@ class ChatPage:
             None  # set while watching a running job's chat
         )
         self.conversation.approve = self._approve_tool
+        self.commands = slash.SlashCommands(
+            client=context.client,
+            modules=context.modules,
+            base_url=context.settings.lemonade.base_url,
+            current_model=lambda: self.conversation.model,
+            memory=self._memory_module,
+            new_chat=self._new_chat,
+            switch_model=self._switch_model_by_command,
+        )
 
     # --- building the page -------------------------------------------------------------------------------
 
@@ -355,6 +367,10 @@ class ChatPage:
                 ui.button(icon="close", on_click=self._cancel_queued).props(
                     "flat round dense size=sm"
                 ).tooltip("Do not send this").mark("queued-cancel")
+            # While a slash command is being typed: the commands that match, to click on.
+            self.command_row = ui.column().classes("w-full gap-0 q-px-md q-pt-xs lr-commands")
+            self.command_row.set_visibility(False)
+            self.command_row.mark("command-suggestions")
             with ui.row().classes("w-full items-end no-wrap q-px-sm q-pt-xs"):
                 self.upload = (
                     ui.upload(
@@ -393,6 +409,7 @@ class ChatPage:
                 # Enter sends; Shift+Enter (and the other modifier keys) still insert a new line.
                 self.input.on("keydown.enter.exact.prevent", self._enter_pressed)
                 self.input.on("keydown", lambda: self.avatar.brain.typing(), throttle=1.0)
+                self.input.on_value_change(self._show_command_suggestions)
                 self.send_button = ui.button(icon="arrow_upward", on_click=self._send_clicked)
                 self.send_button.props("round color=primary").mark("send")
                 with self.send_button:  # one tooltip whose words change, never a new one per reply
@@ -452,7 +469,7 @@ class ChatPage:
             self._show_health(False)
             self.avatar.brain.set_model_ready(False)
             if announce_problems:
-                ui.notify(str(error), type="negative", multi_line=True)
+                ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
             return
         if (
             self._gone()
@@ -503,7 +520,7 @@ class ChatPage:
         if message in self._model_told:
             return
         self._model_told.add(message)
-        ui.notify(message, type=type, multi_line=True, timeout=15000)
+        ui.notify(message, type=type, multi_line=True, close_button="✕", timeout=15000)
 
     def _gone(self) -> bool:
         """Has this page been closed? Updating a widget of a closed page makes NiceGUI log an error."""
@@ -524,14 +541,20 @@ class ChatPage:
         load = asyncio.create_task(self.context.client.load_model(name))
         try:
             while not load.done():
-                self.loading_label.text = f"Loading {name}... {int(time.monotonic() - started)}s"
+                if not self._gone():  # the load carries on even if the tab is closed meanwhile
+                    self.loading_label.text = (
+                        f"Loading {name}... {int(time.monotonic() - started)}s"
+                    )
                 await asyncio.wait({load}, timeout=1)
             await load  # re-raises LemonadeError if the load failed
-            self.avatar.brain.set_model_ready(True)
+            if not self._gone():
+                self.avatar.brain.set_model_ready(True)
         except LemonadeError as error:
-            ui.notify(str(error), type="negative", multi_line=True)
+            if not self._gone():
+                ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
         finally:
-            self.loading_row.set_visibility(False)
+            if not self._gone():
+                self.loading_row.set_visibility(False)
 
     def _running_jobs(self) -> list:
         """The scheduled runs going now (empty when the Scheduler module is off or idle)."""
@@ -608,18 +631,16 @@ class ChatPage:
         # out of date: the box no longer shows the value this event carries.
         if self._picker_followed or name != self.model_select.value:
             return
-        if is_header(name):  # a group heading is not a model
-            self._set_model_options(self._picked())
-            return
+        if is_header(name) or not await self._switch_model(name):
+            self._set_model_options(self._picked())  # the picker goes back to what it was
+
+    async def _switch_model(self, name: str) -> bool:
+        """Use another model (chat, or an image model for drawing). ``False`` when it did not switch."""
         if self._busy:
             ui.notify("Wait for the current reply to finish first.", type="warning")
-            self._set_model_options(self._picked())
-            return
+            return False
         if not self._is_image_model(name) and not await self._ok_to_switch_while_jobs_run(name):
-            self._set_model_options(
-                self._picked()
-            )  # the person said no: the picker goes back to what it was
-            return
+            return False  # the person said no
         if self._is_image_model(name):
             images = self._module(ImagesModule)
             if images is None or not images.enabled:
@@ -627,11 +648,10 @@ class ChatPage:
                     "Switch the Images module on in Settings > Modules to draw pictures.",
                     type="warning",
                 )
-                self._set_model_options(self._picked())
-                return
+                return False
             self._image_model = name
             self._show_drawing_mode()  # the message box now says "Describe the picture to draw..."
-            return
+            return True
         if self._image_model is not None:
             self._image_model = None
             self._show_drawing_mode()
@@ -640,6 +660,18 @@ class ChatPage:
         self.context.save_settings()
         await self._load_model(name)
         self._update_context_label()
+        return True
+
+    async def _switch_model_by_command(self, name: str) -> bool:
+        """``/model <name>``: switch as the picker would, then show the new choice in the picker."""
+        if self._picker_followed:
+            ui.notify(
+                "You are watching a scheduled job's chat; open another chat first.", type="warning"
+            )
+            return False
+        switched = await self._switch_model(name)
+        self._set_model_options(self._picked())
+        return switched
 
     # --- health ----------------------------------------------------------------------------------------------
 
@@ -890,6 +922,11 @@ class ChatPage:
         text = (self.input.value or "").strip()
         if not text:
             return
+        if (command := slash.parse(text)) is not None:  # a command is answered now, even mid-reply
+            self.input.value = ""
+            await self._run_command(text, *command)
+            return
+        text = slash.unescape(text)
         self.conversation.queue_steering(text)
         self.input.value = ""
         self._delivered_note = None
@@ -946,6 +983,11 @@ class ChatPage:
         text = (self.input.value or "").strip()
         if not text:
             return
+        if (command := slash.parse(text)) is not None:  # for the app, not the model
+            self.input.value = ""
+            await self._run_command(text, *command)
+            return
+        text = slash.unescape(text)  # "//..." sends a message that really starts with a slash
         if self._image_model is not None:
             await self._draw(text)
             return
@@ -959,6 +1001,41 @@ class ChatPage:
         self._render_pending()
         self.input.value = ""
         await self._send(text, attachment)
+
+    # --- slash commands (see slash.py) -------------------------------------------------------------------------
+
+    def _memory_module(self) -> MemoryModule | None:
+        memory = self._module(MemoryModule)
+        return memory if memory is not None and memory.enabled else None
+
+    async def _run_command(self, typed: str, name: str, rest: str) -> None:
+        """Answer a slash command with a note in the chat: shown here only, never saved or sent to the model."""
+        self.command_row.set_visibility(False)
+        answer = await self.commands.run(name, rest)
+        if answer is None or self._gone():
+            return
+        with self.messages:
+            add_command_note(typed, answer)
+        ui.run_javascript("lrScrollDown(true)")
+
+    def _show_command_suggestions(self, event) -> None:
+        matches = slash.suggestions(event.value or "")
+        self.command_row.clear()
+        self.command_row.set_visibility(bool(matches))
+        with self.command_row:
+            for command in matches:
+                with (
+                    ui.row()
+                    .classes("w-full items-center no-wrap gap-2 cursor-pointer lr-command")
+                    .on("click", lambda c=command: self._pick_command(c))
+                ):
+                    ui.label(command.usage).classes("text-weight-medium")
+                    ui.label(command.summary).classes("text-caption lr-muted ellipsis")
+
+    def _pick_command(self, command: slash.Command) -> None:
+        """Clicking a suggestion: put the command in the box (with a space when it takes something more)."""
+        self.input.value = f"/{command.name}" + (" " if "<" in command.usage else "")
+        self.input.run_method("focus")
 
     async def _continue_reply(self, bubble: AssistantBubble) -> None:
         """The Continue button on a reply that stopped at the output limit: ask the model to carry on."""
@@ -1175,7 +1252,7 @@ class ChatPage:
         if self._gone():
             return  # the tab was closed with Settings open: the dialog's wait ended, nothing was saved
         for note in outcome.notes:
-            ui.notify(note, type="info", multi_line=True, timeout=8000)
+            ui.notify(note, type="info", multi_line=True, close_button="✕", timeout=8000)
         self._refresh_kb_select()  # the knowledge base attached to this chat may have changed
         if outcome.open_chat:
             self._open_chat_by_id(outcome.open_chat)

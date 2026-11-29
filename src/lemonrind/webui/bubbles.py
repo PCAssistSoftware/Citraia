@@ -155,6 +155,18 @@ def add_summary_marker(summary: str) -> None:
         ui.label(summary).classes("lr-tool-text")
 
 
+def add_command_note(typed: str, answer: str) -> None:
+    """The app's answer to a slash command: a note in the chat that is not saved and not sent to the model."""
+    with ui.column().classes("w-full gap-1 lr-command-note").mark("command-note"):
+        with ui.row().classes("items-center gap-2"):
+            ui.icon("terminal", size="xs").classes("lr-muted")
+            ui.label(typed).classes("text-weight-medium")
+            ui.label("answered by the app, not sent to the assistant").classes(
+                "text-caption lr-muted"
+            )
+        ui.markdown(answer, extras=MARKDOWN_EXTRAS).classes("lr-markdown")
+
+
 @dataclass(frozen=True, slots=True)
 class ToolChip:
     """One tool call as the stats panel shows it: a name and whether it succeeded, failed, or is still going."""

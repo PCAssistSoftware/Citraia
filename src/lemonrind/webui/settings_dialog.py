@@ -152,7 +152,7 @@ async def open_settings(
             return
         except SettingsError as error:
             _restore(settings, snapshot)
-            ui.notify(str(error), type="negative", multi_line=True)
+            ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
             return
         notes.extend(collected)
         dialog.submit(True)

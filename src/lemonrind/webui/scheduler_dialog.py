@@ -461,7 +461,7 @@ async def edit_job(
                     allow_unattended_tools=bool(unattended.value),
                 )
         except (CronError, DuplicateJobError, ValueError) as error:
-            ui.notify(str(error), type="negative", multi_line=True)
+            ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
             dialog.open()
             continue
         discard(dialog)

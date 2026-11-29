@@ -100,7 +100,7 @@ def build_mcp(module: McpModule) -> None:
         try:
             added = await module.add_servers(parse_servers(json_input.value or ""))
         except (ServerImportError, DuplicateServerError) as error:
-            ui.notify(str(error), type="negative", multi_line=True)
+            ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
             return
         json_input.value = ""
         ui.notify(f"Added {len(added)} server(s). They ask before running tools.", type="positive")
@@ -111,7 +111,7 @@ def build_mcp(module: McpModule) -> None:
         try:
             await module.add_servers([lemonade_gateway(lemonade.base_url, lemonade.api_key)])
         except (ServerImportError, DuplicateServerError) as error:
-            ui.notify(str(error), type="negative", multi_line=True)
+            ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
             return
         ui.notify("Added Lemonade's tools. They ask before running.", type="positive")
         servers.refresh()

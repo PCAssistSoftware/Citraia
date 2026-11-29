@@ -11,13 +11,26 @@ Python / NiceGUI ideas used here:
 * ``@ui.refreshable`` again: any change calls ``render.refresh()`` and the list redraws from the database.
 * ``lambda m=memory: ...`` - the ``m=memory`` default captures the *current* loop value. Without it every
   button would act on the last item of the loop (a classic closure trap).
+* ``ui.download.content`` sends text the server made straight to the browser as a file; ``ui.upload`` brings a
+  chosen file back (saved to a temporary folder first, as in the knowledge base screen).
+
+Memory packs (Export / Import) carry the facts between copies of the app; see ``modules/memory/pack.py``.
 """
 
 from __future__ import annotations
 
+import shutil
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
 from nicegui import ui
+from nicegui.events import MultiUploadEventArguments
 
 from lemonrind.modules.memory import Memory, MemoryModule
+from lemonrind.modules.memory.pack import PackError
+
+MAX_PACK_BYTES = 5_000_000
 
 
 def build_memories(module: MemoryModule) -> None:
@@ -42,6 +55,33 @@ def build_memories(module: MemoryModule) -> None:
 
     def delete(memory: Memory) -> None:
         repo.delete(memory.id)
+        render.refresh()
+
+    def export_pack() -> None:
+        if not repo.list_all():
+            ui.notify("Nothing is remembered yet, so there is nothing to export.", type="warning")
+            return
+        name = f"lemon-rind-memories-{datetime.now():%Y-%m-%d}.json"
+        ui.download.content(module.export_pack().encode("utf-8"), name, "application/json")
+
+    async def import_packs(event: MultiUploadEventArguments) -> None:
+        for upload in event.files:
+            folder = Path(tempfile.mkdtemp(prefix="lemonrind-upload-"))
+            try:
+                path = folder / Path(upload.name).name
+                await upload.save(path)
+                result = await module.import_pack(path.read_text(encoding="utf-8-sig"))
+                ui.notify(result.summary, type="positive")
+            except (PackError, UnicodeDecodeError) as error:
+                message = (
+                    str(error)
+                    if isinstance(error, PackError)
+                    else "That file is not a memory pack."
+                )
+                ui.notify(message, type="negative")
+            finally:
+                shutil.rmtree(folder, ignore_errors=True)
+        pack_uploader.reset()
         render.refresh()
 
     @ui.refreshable
@@ -101,3 +141,23 @@ def build_memories(module: MemoryModule) -> None:
             new_text.on("keydown.enter", lambda: add(new_text, new_pin))
             add_button.mark("memory-add")
         render()
+        ui.label("Memory packs").classes("text-weight-medium q-mt-md")
+        ui.label(
+            "Save everything remembered to a file, or bring in a file saved earlier (from this or another copy "
+            "of Lemon Rind). Facts already remembered are skipped."
+        ).classes("text-caption lr-muted")
+        ui.button("Export memories", icon="download", on_click=export_pack).props("outline").mark(
+            "memory-export"
+        )
+        pack_uploader = (
+            ui.upload(
+                on_multi_upload=import_packs,
+                multiple=False,
+                auto_upload=True,
+                max_file_size=MAX_PACK_BYTES,
+                label="Import: drop a memory pack (.json) here or click to choose",
+            )
+            .props("accept=.json flat bordered")
+            .classes("w-full")
+            .mark("memory-import")
+        )

@@ -145,7 +145,12 @@ def build_knowledge(module: KnowledgeModule, conversation: Conversation) -> None
             count = await task
         except LemonadeError as error:
             with status_box:
-                ui.notify(f"Could not re-embed '{name}': {error}", type="negative", multi_line=True)
+                ui.notify(
+                    f"Could not re-embed '{name}': {error}",
+                    type="negative",
+                    multi_line=True,
+                    close_button="✕",
+                )
         else:
             with status_box:
                 ui.notify(f"Re-embedded {count:,} chunks of '{name}'.", type="positive")
@@ -176,12 +181,17 @@ def build_knowledge(module: KnowledgeModule, conversation: Conversation) -> None
             await asyncio.to_thread(copy_database, path, plan.destination)
             kb = repo.finish_import(plan)
         except KnowledgeFileError as error:
-            ui.notify(str(error), type="negative", multi_line=True)
+            ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
             return
         except (OSError, sqlite3.Error) as error:
             if plan is not None:
                 plan.destination.unlink(missing_ok=True)  # do not leave half a copy behind
-            ui.notify(f"Could not add that file: {error}", type="negative", multi_line=True)
+            ui.notify(
+                f"Could not add that file: {error}",
+                type="negative",
+                multi_line=True,
+                close_button="✕",
+            )
             return
         conversation.set_option(OPTION_KEY, kb.id)
         fill_chooser()

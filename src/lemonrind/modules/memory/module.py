@@ -25,6 +25,7 @@ Python ideas used here:
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Protocol
 
 from lemonrind.config import Settings
@@ -33,6 +34,7 @@ from lemonrind.lemonade.client import LemonadeError
 from lemonrind.lemonade.models import ModelInfo
 from lemonrind.modules.base import ChatContext, Module
 from lemonrind.modules.memory import extraction
+from lemonrind.modules.memory.pack import ImportResult, read_pack, write_pack
 from lemonrind.modules.memory.repository import Memory, MemoryRepository
 from lemonrind.modules.tool import Tool, ToolError, tool_from_function
 from lemonrind.vectors import rank
@@ -140,10 +142,15 @@ class MemoryModule(Module):
         ranked = rank(query, [vector for _, vector in stored], limit=limit)
         return [(stored[i][0], score) for i, score in ranked if score >= min_similarity]
 
-    async def save_fact(self, content: str, *, pinned: bool) -> Memory | None:
+    async def save_fact(
+        self, content: str, *, pinned: bool, created_at: datetime | None = None
+    ) -> Memory | None:
         """Store a fact unless an almost identical one exists. Returns the new memory, or ``None`` if skipped."""
         content = content.strip()
         if not content:
+            return None
+        # The same words are a duplicate even when there is no embedding to compare (none could be made, now or then).
+        if any(m.content.casefold() == content.casefold() for m in self.repo.list_all()):
             return None
         vector = await self._embed(content)
         if vector is not None:
@@ -151,7 +158,27 @@ class MemoryModule(Module):
             stored = [v for _, v in self.repo.with_embeddings() if len(v) == len(vector)]
             if any(score >= duplicate_at for _, score in rank(vector, stored, limit=1)):
                 return None
-        return self.repo.add(content, pinned=pinned, embedding=vector)
+        return self.repo.add(content, pinned=pinned, embedding=vector, created_at=created_at)
+
+    def export_pack(self) -> str:
+        """Every memory as a memory pack (JSON text); see ``pack.py``."""
+        return write_pack(self.repo.list_all())
+
+    async def import_pack(self, text: str) -> ImportResult:
+        """Add the memories in a pack, skipping ones already remembered. Raises ``PackError`` for other files.
+
+        Each one's embedding is worked out again here with the current embedding model (or later, by
+        ``embed_missing``, if none can be reached now).
+        """
+        added = duplicates = empty = 0
+        for entry in read_pack(text):
+            if not entry.text.strip():
+                empty += 1
+            elif await self.save_fact(entry.text, pinned=entry.pinned, created_at=entry.created):
+                added += 1
+            else:
+                duplicates += 1
+        return ImportResult(added=added, duplicates=duplicates, empty=empty)
 
     async def edit_fact(self, memory_id: str, content: str) -> None:
         """Change a memory's text and recompute its embedding so searches match what it now says."""

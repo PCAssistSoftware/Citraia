@@ -643,7 +643,7 @@ def build_backup(settings: Settings, module: AutoBackupModule | None) -> Applier
         try:
             result = await module.backup_now()
         except BackupError as error:
-            ui.notify(str(error), type="negative", multi_line=True)
+            ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
             return
         ui.notify(f"Backed up {result.files} files to {result.path.name}", type="positive")
         show_status()

@@ -71,6 +71,12 @@ body.body--dark {
 
 .lr-thinking-text { white-space: pre-wrap; color: var(--lr-muted); font-size: 0.85em; }
 .lr-muted { color: var(--lr-muted); }
+/* Slash commands: the app's answer in the chat, and the suggestions shown while typing one. */
+.lr-command-note { border-left: 3px solid var(--q-primary); background: rgba(127, 127, 127, 0.08);
+  border-radius: 6px; padding: 8px 12px; margin: 4px 0; }
+.lr-commands { max-height: 14rem; overflow-y: auto; }
+.lr-command { padding: 3px 6px; border-radius: 4px; }
+.lr-command:hover { background: rgba(127, 127, 127, 0.15); }
 .lr-mark { background: rgba(255, 193, 7, 0.35); color: inherit; border-radius: 2px; padding: 0 1px; }
 /* The direct children of a dialog form's scrolling body keep their natural height (see edit_job). */
 .lr-form-body > * { flex-shrink: 0; }

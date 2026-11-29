@@ -58,16 +58,23 @@ class MemoryRepository:
         self._clock = clock
 
     def add(
-        self, content: str, *, pinned: bool, embedding: Sequence[float] | None = None
+        self,
+        content: str,
+        *,
+        pinned: bool,
+        embedding: Sequence[float] | None = None,
+        created_at: datetime | None = None,
     ) -> Memory:
+        """Store a memory. ``created_at`` keeps the original date of one brought in from a memory pack."""
         memory_id = str(uuid.uuid4())
         now = self._clock().isoformat()
+        created = created_at.isoformat() if created_at else now
         blob = to_blob(embedding) if embedding is not None else None
         with self._db.transaction() as conn:
             conn.execute(
                 "INSERT INTO memories (id, content, pinned, embedding, created_at, updated_at)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
-                (memory_id, content.strip(), int(pinned), blob, now, now),
+                (memory_id, content.strip(), int(pinned), blob, created, now),
             )
         memory = self.get(memory_id)
         assert memory is not None
