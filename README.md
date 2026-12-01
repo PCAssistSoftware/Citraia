@@ -165,10 +165,13 @@ These work with `citraia-web` (the web app) and `citraia` (the terminal chat). F
 ### Chatting
 
 - Streaming replies with a collapsible **thinking** panel for models that reason (it can open by default if you prefer), Markdown with tables and code, a Copy button, and a Stop button
-- A **model picker** grouped by type (Chat, Image, Embedding, Other), read live from Lemonade, with an info button for the model's details and the real launch arguments, and a stopwatch while a
+- **Type while the assistant is working**: press Enter and your message waits in a strip above the box (with a cross to take it back). If the assistant is using tools, it is given your message at its next step and told to adjust; otherwise it is sent as soon as the reply ends
+- A reply cut off at the **longest reply** limit (Settings > Assistant) gets a **Continue** button that asks the model to carry on from where it stopped
+- A **model picker** grouped by type (Chat, Image, Embedding, Other), read live from Lemonade, with an info button for the model's details, the real launch arguments and whether it **fits in memory**, and a stopwatch while a
   model loads. Pick an image model and what you type is drawn as a picture
-- Statistics for each reply (tokens in and out, speed, time to first token) and for the chat, a **context ring** beside the Send button (hover for the numbers) whose breakdown uses Lemonade's own tokenizer, and
+- Statistics for each reply (tokens in and out, speed, time to first token) and for the chat, a **Lemonade server** card showing how busy the server is (processor, graphics and memory), a **context ring** beside the Send button (hover for the numbers) whose breakdown uses Lemonade's own tokenizer, and
   progress shown while a long prompt is read, and a **usage screen** (tokens and speed over time, per model and per tool, from every request the app has saved)
+- Hover over a message for the date and time it was sent
 - **Attachments**: a picture for a vision model, or a PDF, Word, Excel, text or Markdown file to talk about
 - Each tool call is shown with its real outcome, and the actual error if it failed
 - The model always knows the real date and time
@@ -185,15 +188,16 @@ Every capability beyond the chat is a module you switch on or off in **Settings 
 | Module | What it does |
 |---|---|
 | **Utilities** | the current time and a calculator |
+| **Plan** | a short checklist (`update_plan`) the assistant writes for a task with several steps and ticks off as it goes, shown live in the Stats panel. Scheduled jobs are held to it: a job that tries to finish with steps still open is sent back to them, and one that still ends with steps open is marked **incomplete** |
 | **Web search** | searches the web through SearXNG, Jina, Tavily or Firecrawl: pick one in Settings |
 | **Web reader** | reads one page (the direct reader refuses private network addresses and checks every redirect), or crawls a site when a Firecrawl key is set |
 | **File system** | reads and writes files in a workspace folder and any extra folders you allow; writes ask first and show what will change |
 | **Coder** | finds, searches, outlines, reads and edits the files of a project folder; edits must match exactly once, are syntax-checked (Python, C#, JSON, TOML, XML; Visual Basic gets a warning) and show a diff before you approve them |
 | **Memory** | learns lasting facts about you from your messages and recalls the relevant ones in later chats; ask it to "remember that..." and it saves the fact at once. Reviewable, editable and pinnable in Settings, and exportable as a **memory pack** (a small JSON file) to import into another copy of Citraia, Python or .NET |
 | **Knowledge bases** | answers from your own documents: files, folders (subfolders included), web pages, notes and pictures (read by the vision model that is loaded), searched by meaning and attached per chat. A folder can be **checked for changes**: only new and changed files are read again, and deleted ones are dropped. A chat model that is already loaded writes a short **summary** of each document in the background (never loading one for it); summaries are searched with the documents, which helps broad questions, and can be read in Settings. Each one is a single `.kb` file you can download and add on another computer without re-reading the documents; if the other computer uses a different embedding model, one button re-embeds it |
-| **MCP servers** | uses tools from other programs through the Model Context Protocol; paste a server's JSON to add it, and each new server asks permission before each tool use |
-| **Images** | draws pictures with an image model on Lemonade, asking first; Save and Copy buttons sit under each picture |
-| **Scheduler** | runs a saved prompt on a schedule (Daily, Weekly, Monthly or a full cron expression), saving each result as a tagged chat |
+| **MCP servers** | uses tools from other programs through the Model Context Protocol; paste a server's JSON to add it, or add **Lemonade's own tools** (speech to text, picture drawing, its models) with one button. Each new server asks permission before each tool use |
+| **Images** | draws pictures with an image model on Lemonade, asking first (with the size to draw); Save and Copy buttons sit under each picture |
+| **Scheduler** | runs a saved prompt on a schedule (Daily, Weekly, Monthly or a full cron expression), saving each result as a tagged chat that ends with when the run finished and how long it took. **Run now** tries a job straight away, the header says when a job is running (and a different model is only loaded after you confirm), and limits for one run (time, tool rounds, longest reply) are set in Settings. A reply cut off at the limit is continued automatically; a run that is still cut off is marked **cut short** rather than "ok" |
 | **Auto-backup** | zips the whole data folder to another folder every few days, keeping the newest five (off by default) |
 
 ### Keeping prompts small
@@ -202,7 +206,7 @@ A deliberate design priority, because a local model's context is precious:
 
 - The system prompt holds only stable content, so Lemonade's cache can reuse work from turn to turn
 - Per-message extras (the time, recalled memories, matching passages from a knowledge base) go into the outgoing message only and are never stored in the chat
-- When a chat nears the model's limit, the oldest messages are **summarised** into a running paragraph (the saved chat keeps everything)
+- When a chat nears the model's limit, the oldest messages are **summarised** into a running paragraph (the saved chat keeps everything). If Lemonade still refuses a request as too long, the older messages are summarised and it is sent once more
 - Memory is capped and filtered by similarity, so old chats do not bloat every new prompt
 - Only the newest picture in a chat is sent to the model again
 - A long tool result (a big web page, say) is handed over in pieces, and the model reads on with a built-in `read_more` tool, so nothing is lost and no single result fills the context
@@ -213,7 +217,7 @@ A deliberate design priority, because a local model's context is precious:
 
 ### Organising your chats
 
-Folders and tags, rename and move, full-text search across titles, messages, folders and tags, automatic tags that say how a chat was used (`image`, `coder`, `mcp`, `scheduled`), and **export to
+Folders and tags, rename and move, full-text search across titles, messages, folders and tags (with the matching words highlighted), automatic tags that say how a chat was used (`image`, `coder`, `mcp`, `scheduled`), and **export to
 Markdown** with the thinking, tool use and pictures kept.
 
 ### Safe by design
