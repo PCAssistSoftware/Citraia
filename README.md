@@ -17,7 +17,7 @@ before it does anything that changes something.
 
 An animated holographic avatar keeps you company while it works: it listens while you type, thinks while the model works or a tool runs, speaks as the reply arrives, and dozes off when nothing is happening. Pick one of six lemons (Citron, Agent Zest, Mr Peel, Inspector Rind, Lemotron and Lemi) or one of three cats (Genie, Jess and Sid), drawn solid or as a wireframe; a solid avatar fades to a wireframe while it sleeps.
 
-![The three cats, and the avatar listening, thinking, speaking and asleep](screenshots/avatar.png)
+![The six lemons, Citron listening, thinking, speaking and asleep, and the three cats](screenshots/avatar.png)
 
 This is the Python edition, the main one, and it started as a learning project: the code is commented to explain the Python ideas as they appear. There is also a [Blazor edition](https://github.com/PCAssistSoftware/Citraia_DotNet) in C#, which follows this one; the older WPF and Avalonia editions in the same repository are archived.
 

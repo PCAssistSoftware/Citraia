@@ -14,9 +14,9 @@ Left: the avatar, then your chats, in folders, with tags and a search box. Middl
 
 ## The avatar
 
-![The three cats, and the avatar listening, thinking, speaking and asleep](avatar.png)
+![The six lemons, Citron listening, thinking, speaking and asleep, and the three cats](avatar.png)
 
-The three cats to choose from (Settings > Interface), and what the avatar does during a chat: it listens while you type, thinks while the model works or a tool runs, speaks as the reply arrives (its mouth follows the words), and falls asleep when no model is loaded or nothing has happened for a while. It can also sit at the top of the stats panel instead, or be hidden.
+The six lemons and three cats to choose from (Settings > Interface), and what the avatar does during a chat, shown with Citron, the default: it listens while you type, thinks while the model works or a tool runs, speaks as the reply arrives (its mouth follows the words), and falls asleep when no model is loaded or nothing has happened for a while, fading from solid to a wireframe as it does. It can also sit at the top of the stats panel instead, or be hidden.
 
 ## Chatting
 
