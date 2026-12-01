@@ -5,13 +5,13 @@ from __future__ import annotations
 import pytest
 from nicegui.testing import User
 
-from lemonrind.chats import ChatRepository, Conversation
-from lemonrind.chats.conversation import time_awareness_text
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.models import ModelInfo
-from lemonrind.storage import Database
-from lemonrind.webui.context import AppContext
-from lemonrind.webui.model_ui import HEADER_PREFIX, compute_breakdown, group_models, is_header
+from citraia.chats import ChatRepository, Conversation
+from citraia.chats.conversation import time_awareness_text
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.models import ModelInfo
+from citraia.storage import Database
+from citraia.webui.context import AppContext
+from citraia.webui.model_ui import HEADER_PREFIX, compute_breakdown, group_models, is_header
 from tests.test_conversation import ScriptedStreamer
 from tests.test_settings_sections import AddsContext, box, settle
 
@@ -126,7 +126,7 @@ async def test_the_info_button_shows_catalog_and_live_details_and_every_model(
 async def test_the_info_button_says_so_when_the_model_is_not_loaded(
     user: User, web: AppContext, monkeypatch: pytest.MonkeyPatch
 ):
-    from lemonrind.lemonade.models import Health
+    from citraia.lemonade.models import Health
 
     async def nothing_loaded() -> Health:
         return Health(status="ok", model_loaded=None, all_models_loaded=[])

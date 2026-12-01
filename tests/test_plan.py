@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 from nicegui.testing import User
 
-from lemonrind.chats import ChatRepository, Conversation
-from lemonrind.config import Settings
-from lemonrind.lemonade import ChatEvent, Finished, ToolCall, ToolCallsRequested
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.modules import ModuleRegistry
-from lemonrind.modules.plan import (
+from citraia.chats import ChatRepository, Conversation
+from citraia.config import Settings
+from citraia.lemonade import ChatEvent, Finished, ToolCall, ToolCallsRequested
+from citraia.lemonade.events import RequestStats
+from citraia.modules import ModuleRegistry
+from citraia.modules.plan import (
     MAX_PLAN_NUDGES,
     MAX_PLAN_ONLY_ROUNDS,
     PLAN_TOOL,
@@ -21,10 +21,10 @@ from lemonrind.modules.plan import (
     build_plan,
     plan_from_arguments,
 )
-from lemonrind.modules.tool import ToolError
-from lemonrind.storage import Database
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.modules.tool import ToolError
+from citraia.storage import Database
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.test_scheduler import FakeLemonade as SchedulerLemonade
 from tests.test_scheduler import a_job, make_repo, make_runner, run_messages
 from tests.test_tool_loop import RoundsStreamer, answer_round

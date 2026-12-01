@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from lemonrind.config import Settings
-from lemonrind.embeddings import Embedder
-from lemonrind.lemonade import Finished, TextDelta
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.lemonade.models import Health, LoadedModel, ModelInfo
-from lemonrind.modules.knowledge import KnowledgeIngestor, KnowledgeRepository
-from lemonrind.modules.knowledge.extract import ExtractionError
+from citraia.config import Settings
+from citraia.embeddings import Embedder
+from citraia.lemonade import Finished, TextDelta
+from citraia.lemonade.events import RequestStats
+from citraia.lemonade.models import Health, LoadedModel, ModelInfo
+from citraia.modules.knowledge import KnowledgeIngestor, KnowledgeRepository
+from citraia.modules.knowledge.extract import ExtractionError
 from tests.test_memory import FakeMemoryClient
 
 
@@ -198,10 +198,10 @@ async def test_a_long_document_is_summarised_from_its_beginning(tmp_path: Path):
 
 
 async def open_with_folder(user, tmp_path: Path, client: SummaryClient):
-    from lemonrind.modules import KnowledgeModule, build_registry
-    from lemonrind.modules.knowledge import OPTION_KEY
-    from lemonrind.webui.context import set_context
-    from lemonrind.webui.page import register_pages
+    from citraia.modules import KnowledgeModule, build_registry
+    from citraia.modules.knowledge import OPTION_KEY
+    from citraia.webui.context import set_context
+    from citraia.webui.page import register_pages
     from tests.conftest import open_section
     from tests.test_settings_sections import settle
     from tests.test_webui import FakeLemonade, make_context

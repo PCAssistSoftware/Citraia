@@ -7,10 +7,10 @@ from pathlib import Path
 
 from nicegui.testing import User
 
-from lemonrind.lemonade.events import PromptProgress, ReasoningDelta, TextDelta
-from lemonrind.modules.scheduler.live import MAX_EVENTS, LiveRun, LiveRuns
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.lemonade.events import PromptProgress, ReasoningDelta, TextDelta
+from citraia.modules.scheduler.live import MAX_EVENTS, LiveRun, LiveRuns
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.conftest import open_section  # noqa: F401  (kept next to the other UI helpers)
 from tests.test_scheduler import SlowLemonade, a_job, make_repo, make_runner
 from tests.test_scheduler_ui import scheduler

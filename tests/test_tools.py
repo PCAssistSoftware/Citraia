@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from typing import Literal
 
-from lemonrind.lemonade import Finished, LemonadeClient, ToolCall, ToolCallsRequested
-from lemonrind.lemonade.client import ToolCallAssembler, ToolCallFragment, parse_chunk
-from lemonrind.modules import ToolError, tool_from_function
+from citraia.lemonade import Finished, LemonadeClient, ToolCall, ToolCallsRequested
+from citraia.lemonade.client import ToolCallAssembler, ToolCallFragment, parse_chunk
+from citraia.modules import ToolError, tool_from_function
 from tests.conftest import make_chunk
 from tests.test_client import FakeCompletions, make_client
 

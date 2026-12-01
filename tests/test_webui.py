@@ -17,9 +17,9 @@ import pytest
 from nicegui import ui
 from nicegui.testing import User
 
-from lemonrind.chats import ChatRepository
-from lemonrind.config import Settings
-from lemonrind.lemonade import (
+from citraia.chats import ChatRepository
+from citraia.config import Settings
+from citraia.lemonade import (
     ChatEvent,
     Finished,
     ReasoningDelta,
@@ -27,13 +27,13 @@ from lemonrind.lemonade import (
     ToolCall,
     ToolCallsRequested,
 )
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.lemonade.models import GpuStats, Health, LoadedModel, ModelInfo, SystemStats
-from lemonrind.modules import build_registry
-from lemonrind.storage import Database
-from lemonrind.webui.context import AppContext, set_context
-from lemonrind.webui.page import register_pages
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.events import RequestStats
+from citraia.lemonade.models import GpuStats, Health, LoadedModel, ModelInfo, SystemStats
+from citraia.modules import build_registry
+from citraia.storage import Database
+from citraia.webui.context import AppContext, set_context
+from citraia.webui.page import register_pages
 from tests.conftest import NullMemoryClient, elements, must
 
 
@@ -448,10 +448,10 @@ async def test_the_button_that_toggles_the_right_hand_panel_is_named_for_both_ta
 
 
 def test_the_page_script_covers_a_stopped_server():
-    from lemonrind.webui.styles import CSS, JS
+    from citraia.webui.styles import CSS, JS
 
     # NiceGUI's own "Connection lost" notice is watched; after a few seconds a full-page notice takes over
-    assert "getElementById('popup')" in JS and "Lemon Rind has stopped" in JS
+    assert "getElementById('popup')" in JS and "Citraia has stopped" in JS
     assert ".lr-offline.lr-offline-on" in CSS
 
 
@@ -459,8 +459,8 @@ def test_side_panel_widths_have_defaults_and_stay_within_limits():
     import pytest
     from pydantic import ValidationError
 
-    from lemonrind.config import UiSettings
-    from lemonrind.webui.styles import JS
+    from citraia.config import UiSettings
+    from citraia.webui.styles import JS
 
     ui_settings = UiSettings()
     assert (ui_settings.left_panel_width, ui_settings.right_panel_width) == (300, 280)
@@ -497,7 +497,7 @@ async def test_a_reply_that_used_tools_shows_text_and_tool_panels_in_the_order_t
 ):
     from nicegui import ui
 
-    from lemonrind.lemonade.events import ToolCall
+    from citraia.lemonade.events import ToolCall
 
     chat = web.repo.create_session()
     web.repo.add_message(chat.id, "user", "sum and time?")

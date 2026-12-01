@@ -7,13 +7,13 @@ import json
 import numpy as np
 import pytest
 
-from lemonrind.config import Settings
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.models import Health, ModelInfo
-from lemonrind.modules.memory import MemoryModule, MemoryRepository
-from lemonrind.modules.memory.extraction import build_messages, parse_facts
-from lemonrind.storage import Database
-from lemonrind.vectors import from_blob, normalise, rank, to_blob
+from citraia.config import Settings
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.models import Health, ModelInfo
+from citraia.modules.memory import MemoryModule, MemoryRepository
+from citraia.modules.memory.extraction import build_messages, parse_facts
+from citraia.storage import Database
+from citraia.vectors import from_blob, normalise, rank, to_blob
 from tests.conftest import NO_CHAT
 
 # --- vectors -----------------------------------------------------------------------------------------------

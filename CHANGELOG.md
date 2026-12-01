@@ -2,6 +2,14 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.0 - 01-12-2026
+
+### Changed
+
+- **New name: Citraia** (it was called Lemon Rind). The commands are now `citraia-web` and `citraia`, the package is `citraia`, and the repository is PCAssistSoftware/Citraia. The new tagline: "When life gives you Lemonade, put it to work."
+- **Existing setups carry on.** The first time Citraia starts, it renames an old `lemonrind.db` (with its side files) to `citraia.db`, and an installed copy takes over the old per-user data folder (`%LOCALAPPDATA%\LemonRind` and the like). The old `LEMONRIND_PASSWORD` and `LEMONRIND_DATA_DIR` environment variables are still read when the new `CITRAIA_` ones are not set. Memory packs exported by Lemon Rind import as before, new packs are marked as Citraia packs, and automatic backups made under the old name are pruned along with the new ones.
+- An installed copy under the old name does not update itself to the new one: uninstall `lemonrind` and install `citraia` (see the README).
+
 ## 0.2.23 - 29-11-2026
 
 ### Added
@@ -189,7 +197,7 @@ What changed in each version of the Python edition, newest first. Each entry is 
 
 ### Changed
 
-- **A busy port is now explained.** Starting the web app on a port that another program is using used to print a long system error after a start-up line that looked like success. It now stops at once with a short message that the port is in use and suggests another, for example `lemonrind-web --port 8090`.
+- **A busy port is now explained.** Starting the web app on a port that another program is using used to print a long system error after a start-up line that looked like success. It now stops at once with a short message that the port is in use and suggests another, for example `citraia-web --port 8090`.
 
 ## 0.2.1 - 06-10-2026
 
@@ -201,11 +209,11 @@ What changed in each version of the Python edition, newest first. Each entry is 
 
 ### Added
 
-- **Install as a command** with `uv tool install` or `pipx install` straight from GitHub, so `lemonrind-web` and `lemonrind` work from any folder (see the README).
+- **Install as a command** with `uv tool install` or `pipx install` straight from GitHub, so `citraia-web` and `citraia` work from any folder (see the README).
 
 ### Changed
 
-- **An installed copy keeps its data in a fixed per-user folder** (`%LOCALAPPDATA%\LemonRind` on Windows, `~/Library/Application Support/LemonRind` on macOS, `~/.local/share/lemonrind` on Linux), where it used to use a `data` folder in whatever folder it was started from. Running from a source checkout is unchanged: the data is still in the project's `data` folder.
+- **An installed copy keeps its data in a fixed per-user folder** (`%LOCALAPPDATA%\Citraia` on Windows, `~/Library/Application Support/Citraia` on macOS, `~/.local/share/citraia` on Linux), where it used to use a `data` folder in whatever folder it was started from. Running from a source checkout is unchanged: the data is still in the project's `data` folder.
 
 ## 0.1.0 - 06-10-2026
 
@@ -226,7 +234,7 @@ The first version of the Python edition.
 - **Usage screen:** tokens and speed over time, per model and per tool, including scheduled jobs.
 - **Settings** for everything above, an optional automatic backup of the data folder, and a movable data folder.
 - **Light and dark themes**, a layout that works on a phone, and an optional password for when the app is shared on a network.
-- **Launchers** for Windows, Linux and macOS (`lemonrind.sh`), a VS Code setup, and a lock file (`uv.lock`) with the exact library versions the tests passed with.
+- **Launchers** for Windows, Linux and macOS (`citraia.sh`), a VS Code setup, and a lock file (`uv.lock`) with the exact library versions the tests passed with.
 
 ### Security
 

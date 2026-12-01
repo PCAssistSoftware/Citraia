@@ -9,15 +9,15 @@ from pathlib import Path
 
 from nicegui.testing import User
 
-from lemonrind.chats import ChatRepository
-from lemonrind.config import Settings
-from lemonrind.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.modules import McpModule, Module, Tool, build_registry
-from lemonrind.storage import Database
-from lemonrind.terminal.chatloop import ChatLoop
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.chats import ChatRepository
+from citraia.config import Settings
+from citraia.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
+from citraia.lemonade.events import RequestStats
+from citraia.modules import McpModule, Module, Tool, build_registry
+from citraia.storage import Database
+from citraia.terminal.chatloop import ChatLoop
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.conftest import NullMemoryClient, open_section
 from tests.test_chatloop import FakeClient, ScriptedConsole
 from tests.test_webui import FakeLemonade, make_context
@@ -119,7 +119,7 @@ async def test_the_terminal_asks_before_running_a_tool_that_needs_permission(tmp
                 yield TextDelta("Finished.")
                 yield Finished(RequestStats(), "stop")
 
-    from lemonrind.modules import ModuleRegistry
+    from citraia.modules import ModuleRegistry
 
     for answer, should_run in (("y", True), ("n", False), ("", False)):
         risky = Risky(Settings())
@@ -246,7 +246,7 @@ class AskingLemonade(FakeLemonade):
 async def test_the_web_asks_permission_and_runs_the_tool_only_when_allowed(
     user: User, tmp_path: Path
 ):
-    from lemonrind.modules import ModuleRegistry
+    from citraia.modules import ModuleRegistry
 
     context = make_context(tmp_path, AskingLemonade())
     risky = RiskyModule(context.settings)

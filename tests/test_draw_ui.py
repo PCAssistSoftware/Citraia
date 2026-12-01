@@ -6,9 +6,9 @@ import asyncio
 
 from nicegui.testing import User
 
-from lemonrind.lemonade.models import ModelInfo
-from lemonrind.modules import ImagesModule
-from lemonrind.webui.context import AppContext
+from citraia.lemonade.models import ModelInfo
+from citraia.modules import ImagesModule
+from citraia.webui.context import AppContext
 from tests.conftest import elements, must
 from tests.test_images import PNG
 from tests.test_settings_sections import settle
@@ -150,7 +150,7 @@ async def test_a_failed_drawing_is_explained_and_the_description_comes_back(
     await open_page(user, web, lemonade)
 
     async def broken(prompt: str, model: str, **options) -> bytes:
-        from lemonrind.lemonade.client import LemonadeError
+        from citraia.lemonade.client import LemonadeError
 
         raise LemonadeError("the image model fell over")
 

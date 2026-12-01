@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from lemonrind.config import Settings
-from lemonrind.embeddings import Embedder
-from lemonrind.lemonade.models import ModelInfo
-from lemonrind.modules.base import ChatContext
-from lemonrind.modules.knowledge import (
+from citraia.config import Settings
+from citraia.embeddings import Embedder
+from citraia.lemonade.models import ModelInfo
+from citraia.modules.base import ChatContext
+from citraia.modules.knowledge import (
     OPTION_KEY,
     DuplicateNameError,
     KnowledgeFileError,
@@ -20,7 +20,7 @@ from lemonrind.modules.knowledge import (
     KnowledgeRepository,
     ModelMismatchError,
 )
-from lemonrind.modules.knowledge.repository import KB_MIGRATIONS
+from citraia.modules.knowledge.repository import KB_MIGRATIONS
 from tests.test_memory import FakeMemoryClient
 
 

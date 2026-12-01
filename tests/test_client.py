@@ -10,8 +10,8 @@ import httpx2 as httpx
 import openai
 import pytest
 
-from lemonrind.config import LemonadeSettings
-from lemonrind.lemonade import (
+from citraia.config import LemonadeSettings
+from citraia.lemonade import (
     ChatEvent,
     Finished,
     LemonadeClient,
@@ -19,7 +19,7 @@ from lemonrind.lemonade import (
     ReasoningDelta,
     TextDelta,
 )
-from lemonrind.lemonade.client import LemonadeError
+from citraia.lemonade.client import LemonadeError
 from tests.conftest import make_chunk
 
 

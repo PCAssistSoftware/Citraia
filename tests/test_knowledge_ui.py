@@ -9,14 +9,14 @@ from pathlib import Path
 from nicegui import ui
 from nicegui.testing import User
 
-from lemonrind.chats import ChatRepository
-from lemonrind.config import Settings
-from lemonrind.modules import KnowledgeModule, build_registry
-from lemonrind.modules.knowledge import OPTION_KEY, KnowledgeRepository
-from lemonrind.storage import Database
-from lemonrind.terminal.chatloop import ChatLoop
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.chats import ChatRepository
+from citraia.config import Settings
+from citraia.modules import KnowledgeModule, build_registry
+from citraia.modules.knowledge import OPTION_KEY, KnowledgeRepository
+from citraia.storage import Database
+from citraia.terminal.chatloop import ChatLoop
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.conftest import elements, open_section
 from tests.test_chatloop import FakeClient, ScriptedConsole
 from tests.test_memory import FakeMemoryClient
@@ -158,7 +158,7 @@ async def test_a_new_knowledge_base_can_have_a_description_that_shows_beside_it(
 
 
 def test_knowledge_bases_kept_in_the_main_database_move_into_files_with_the_same_id(tmp_path: Path):
-    from lemonrind.vectors import to_blob
+    from citraia.vectors import to_blob
 
     db = Database(tmp_path / "old.db")
     with db.transaction() as conn:  # rows exactly as the earlier versions wrote them
@@ -330,7 +330,7 @@ async def test_the_download_button_makes_a_copy_that_can_be_added_elsewhere(
     await module.ingestor.add_text(kb.id, "menu.txt", "pizza food on fridays")
     attach_to_open_chat(context, kb.id)
     temp = Path(tempfile.gettempdir())
-    before = set(temp.glob("lemonrind-export-*"))
+    before = set(temp.glob("citraia-export-*"))
     set_context(context)
     register_pages()
     try:
@@ -341,9 +341,7 @@ async def test_the_download_button_makes_a_copy_that_can_be_added_elsewhere(
         made: list[Path] = []
         for _ in range(60):  # the copy is made on a worker thread, then handed to the browser
             await asyncio.sleep(0.1)
-            made = [
-                f for d in set(temp.glob("lemonrind-export-*")) - before for f in d.glob("*.kb")
-            ]
+            made = [f for d in set(temp.glob("citraia-export-*")) - before for f in d.glob("*.kb")]
             if made:
                 break
 
@@ -355,7 +353,7 @@ async def test_the_download_button_makes_a_copy_that_can_be_added_elsewhere(
         assert added.id == kb.id and len(again.searchable_chunks(added.id)) == 1
         again.close()
     finally:
-        for folder in set(temp.glob("lemonrind-export-*")) - before:
+        for folder in set(temp.glob("citraia-export-*")) - before:
             shutil.rmtree(folder, ignore_errors=True)
         set_context(None)
 

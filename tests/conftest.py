@@ -17,7 +17,7 @@ import pytest
 from nicegui.testing import User
 from openai.types.chat import ChatCompletionChunk
 
-from lemonrind.modules.base import ChatContext
+from citraia.modules.base import ChatContext
 
 NO_CHAT = ChatContext(options={})  # a chat with no per-chat options
 
@@ -79,7 +79,7 @@ class NullMemoryClient:
 
     async def health(self):
         """Nothing loaded: knowledge base summaries wait (see modules/knowledge/summaries.py)."""
-        from lemonrind.lemonade.models import Health
+        from citraia.lemonade.models import Health
 
         return Health(status="ok")
 
@@ -107,7 +107,7 @@ def close_every_database_a_test_opens(monkeypatch: pytest.MonkeyPatch) -> Iterat
     The class is looked up fresh for each test (not imported once at the top), because the web-UI tests reload the
     application's modules between tests, and the patch must reach whichever copy is current.
     """
-    module = importlib.import_module("lemonrind.storage.database")
+    module = importlib.import_module("citraia.storage.database")
     database_class = module.Database
     opened: list[Any] = []
     original_init = database_class.__init__
@@ -131,8 +131,8 @@ def web(user: User, tmp_path: Path) -> Iterator[Any]:
     It depends on ``user`` first: that fixture resets NiceGUI's page registry, and the page has to be registered
     after the reset. The data folder is ``tmp_path``, so nothing touches the real one.
     """
-    from lemonrind.webui.context import set_context
-    from lemonrind.webui.page import register_pages
+    from citraia.webui.context import set_context
+    from citraia.webui.page import register_pages
     from tests.test_webui import FakeLemonade, make_context
 
     context = make_context(tmp_path, FakeLemonade())

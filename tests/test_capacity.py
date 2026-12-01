@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from lemonrind.lemonade.capacity import assess_fit, physical_memory_gb
-from lemonrind.lemonade.models import GpuStats, SystemStats
+from citraia.lemonade.capacity import assess_fit, physical_memory_gb
+from citraia.lemonade.models import GpuStats, SystemStats
 
 
 def stats(total: float | None, *, kind: str = "dedicated") -> SystemStats:

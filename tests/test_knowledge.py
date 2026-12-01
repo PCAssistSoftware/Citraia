@@ -7,21 +7,21 @@ from pathlib import Path
 import httpx2 as httpx
 import pytest
 
-from lemonrind.chats import ChatRepository, Conversation
-from lemonrind.config import Settings
-from lemonrind.embeddings import Embedder
-from lemonrind.modules.base import ChatContext
-from lemonrind.modules.knowledge import (
+from citraia.chats import ChatRepository, Conversation
+from citraia.config import Settings
+from citraia.embeddings import Embedder
+from citraia.modules.base import ChatContext
+from citraia.modules.knowledge import (
     OPTION_KEY,
     DuplicateNameError,
     KnowledgeIngestor,
     KnowledgeModule,
     KnowledgeRepository,
 )
-from lemonrind.modules.knowledge.chunker import chunk_text
-from lemonrind.modules.knowledge.extract import ExtractionError, extract_text, is_supported
-from lemonrind.modules.knowledge.webpage import WebPageError, fetch_page_text, html_to_text
-from lemonrind.storage import Database
+from citraia.modules.knowledge.chunker import chunk_text
+from citraia.modules.knowledge.extract import ExtractionError, extract_text, is_supported
+from citraia.modules.knowledge.webpage import WebPageError, fetch_page_text, html_to_text
+from citraia.storage import Database
 from tests.test_memory import FakeMemoryClient
 
 # --- chunking -----------------------------------------------------------------------------------------------
@@ -497,8 +497,8 @@ async def test_startup_fails_sources_left_ingesting():
 
 class Quiet:
     async def stream_chat(self, messages, model, **kwargs):
-        from lemonrind.lemonade import Finished, TextDelta
-        from lemonrind.lemonade.events import RequestStats
+        from citraia.lemonade import Finished, TextDelta
+        from citraia.lemonade.events import RequestStats
 
         yield TextDelta("ok")
         yield Finished(RequestStats(), "stop")

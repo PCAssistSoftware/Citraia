@@ -9,7 +9,7 @@ from typing import Any, cast
 import pytest
 from PIL import Image
 
-from lemonrind.attachment_markers import (
+from citraia.attachment_markers import (
     FILE_END,
     FILE_PREFIX,
     IMAGE_PREFIX,
@@ -18,7 +18,7 @@ from lemonrind.attachment_markers import (
     parse_image_marker,
     title_source,
 )
-from lemonrind.attachments import (
+from citraia.attachments import (
     MAX_FILE_CHARACTERS,
     MAX_LONGEST_EDGE,
     Attachment,
@@ -31,9 +31,9 @@ from lemonrind.attachments import (
     text_of,
     wire_content,
 )
-from lemonrind.chats import ChatRepository, Conversation
-from lemonrind.chats.conversation import wire_message
-from lemonrind.storage import Database
+from citraia.chats import ChatRepository, Conversation
+from citraia.chats.conversation import wire_message
+from citraia.storage import Database
 from tests.test_conversation import ScriptedStreamer
 
 # --- pictures ------------------------------------------------------------------------------------------------------
@@ -355,7 +355,7 @@ async def test_reopening_a_chat_brings_its_picture_back_and_copes_when_the_file_
 def test_wire_message_leaves_ordinary_messages_alone():
     from datetime import UTC, datetime
 
-    from lemonrind.chats.models import StoredMessage
+    from citraia.chats.models import StoredMessage
 
     message = StoredMessage(
         id=1, session_id="s", role="user", content="hello", created_at=datetime.now(UTC)

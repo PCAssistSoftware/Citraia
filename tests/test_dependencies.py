@@ -27,7 +27,7 @@ def declared() -> set[str]:
 def imported_third_party() -> dict[str, str]:
     """top-level module name -> a file that imports it, for everything that is neither the standard library nor ours."""
     found: dict[str, str] = {}
-    for path in (ROOT / "src" / "lemonrind").rglob("*.py"):
+    for path in (ROOT / "src" / "citraia").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
                 modules = [alias.name for alias in node.names]
@@ -37,7 +37,7 @@ def imported_third_party() -> dict[str, str]:
                 continue
             for module in modules:
                 top = module.split(".")[0]
-                if top not in sys.stdlib_module_names and top != "lemonrind":
+                if top not in sys.stdlib_module_names and top != "citraia":
                     found.setdefault(top, path.name)
     return found
 

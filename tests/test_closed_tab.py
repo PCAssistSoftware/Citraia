@@ -14,10 +14,10 @@ from pathlib import Path
 import pytest
 from nicegui.testing import User
 
-from lemonrind.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
+from citraia.lemonade.events import RequestStats
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.conftest import must, open_section
 from tests.test_queued_message import until_requested
 from tests.test_settings_sections import settle

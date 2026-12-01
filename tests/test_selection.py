@@ -2,8 +2,8 @@
 
 import pytest
 
-from lemonrind.lemonade.models import Health, LoadedModel, ModelInfo
-from lemonrind.lemonade.selection import (
+from citraia.lemonade.models import Health, LoadedModel, ModelInfo
+from citraia.lemonade.selection import (
     ModelSelectionError,
     default_is_missing,
     pick_chat_model,
@@ -60,7 +60,7 @@ def test_a_chat_model_still_loaded_beside_the_newest_embedding_model_is_preferre
 
 
 def test_the_best_embedding_model_is_the_requested_one_else_the_first():
-    from lemonrind.lemonade.selection import pick_embedding_model
+    from citraia.lemonade.selection import pick_embedding_model
 
     models = [*MODELS, ModelInfo(id="Embed-2", labels=["embeddings"], downloaded=True)]
     assert pick_embedding_model("Embed-2", models) == "Embed-2"

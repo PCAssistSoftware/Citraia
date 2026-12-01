@@ -6,7 +6,7 @@ import pytest
 from nicegui import ui
 from nicegui.testing import User
 
-from lemonrind.webui.context import AppContext
+from citraia.webui.context import AppContext
 from tests.conftest import elements, must
 
 

@@ -7,10 +7,10 @@ from pathlib import Path
 
 from nicegui.testing import User
 
-from lemonrind.lemonade.models import ModelInfo
-from lemonrind.modules.scheduler.live import LiveRuns
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.lemonade.models import ModelInfo
+from citraia.modules.scheduler.live import LiveRuns
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.conftest import elements
 from tests.test_scheduler import SlowLemonade, a_job, make_repo, make_runner
 from tests.test_scheduler_ui import scheduler

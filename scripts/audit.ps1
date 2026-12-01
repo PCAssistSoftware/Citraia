@@ -85,7 +85,7 @@ Invoke-Step 'ruff: format check' '02-ruff-format.txt' "$py -m ruff format --chec
 Invoke-Step 'mypy: src and tests' '03-mypy.txt' "$py -m mypy src tests"
 
 if (-not $SkipTests) {
-    Invoke-Step 'pytest with coverage' '04-pytest-coverage.txt' "$py -m pytest -q --cov=lemonrind --cov-report=term-missing"
+    Invoke-Step 'pytest with coverage' '04-pytest-coverage.txt' "$py -m pytest -q --cov=citraia --cov-report=term-missing"
 }
 
 Invoke-Step 'compile check' '05-compileall.txt' "$py -m compileall -q src tests"

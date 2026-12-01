@@ -6,12 +6,12 @@ from pathlib import Path
 
 from PIL import Image
 
-from lemonrind.attachments import has_image, text_of
-from lemonrind.chats import ChatRepository
-from lemonrind.config import Settings
-from lemonrind.lemonade.models import ModelInfo
-from lemonrind.storage import Database
-from lemonrind.terminal.chatloop import ChatLoop
+from citraia.attachments import has_image, text_of
+from citraia.chats import ChatRepository
+from citraia.config import Settings
+from citraia.lemonade.models import ModelInfo
+from citraia.storage import Database
+from citraia.terminal.chatloop import ChatLoop
 from tests.test_chatloop import FakeClient, ScriptedConsole
 
 

@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from lemonrind.config import BackupSettings, Settings
-from lemonrind.modules.backup import (
+from citraia.config import BackupSettings, Settings
+from citraia.modules.backup import (
     MARKER_FILE_NAME,
     AutoBackupModule,
     BackupError,
@@ -30,7 +30,7 @@ def make_data_dir(root: Path) -> Path:
     (data / "workspace").mkdir(parents=True)
     (data / "settings.json").write_text('{"x": 1}', encoding="utf-8")
     (data / "workspace" / "notes.txt").write_text("hello", encoding="utf-8")
-    db = sqlite3.connect(data / "lemonrind.db")
+    db = sqlite3.connect(data / "citraia.db")
     db.execute("create table t (v text)")
     db.execute("insert into t values ('kept')")
     db.commit()
@@ -91,7 +91,7 @@ def test_a_backup_is_due_when_there_is_none_or_the_last_one_is_old_enough(tmp_pa
 
 def test_the_zip_holds_every_file_and_a_consistent_copy_of_the_database(tmp_path: Path):
     data = make_data_dir(tmp_path)
-    live = sqlite3.connect(data / "lemonrind.db")  # the app keeps it open, in WAL mode
+    live = sqlite3.connect(data / "citraia.db")  # the app keeps it open, in WAL mode
     live.execute("pragma journal_mode=wal")
     live.execute("insert into t values ('still in the wal file')")
     live.commit()
@@ -102,12 +102,12 @@ def test_the_zip_holds_every_file_and_a_consistent_copy_of_the_database(tmp_path
     assert names(result.path) == {
         "settings.json",
         "workspace/notes.txt",
-        "lemonrind.db",
+        "citraia.db",
     }  # no -wal / -shm
     restored = tmp_path / "restored"
     with zipfile.ZipFile(result.path) as archive:
-        archive.extract("lemonrind.db", restored)
-    copy = sqlite3.connect(restored / "lemonrind.db")
+        archive.extract("citraia.db", restored)
+    copy = sqlite3.connect(restored / "citraia.db")
     assert [row[0] for row in copy.execute("select v from t order by rowid")] == [
         "kept",
         "still in the wal file",
@@ -227,7 +227,7 @@ async def test_the_module_starts_and_stops_its_checking_task(tmp_path: Path):
 
 
 def test_a_knowledge_base_file_is_backed_up_and_the_copy_can_be_added_back(tmp_path: Path):
-    from lemonrind.modules.knowledge import KnowledgeRepository
+    from citraia.modules.knowledge import KnowledgeRepository
 
     data = make_data_dir(tmp_path)
     repo = KnowledgeRepository(data / "knowledge")  # the app keeps it open while the backup runs
@@ -252,3 +252,19 @@ def test_a_knowledge_base_file_is_backed_up_and_the_copy_can_be_added_back(tmp_p
     ]
     there.close()
     repo.close()
+
+
+def test_zips_made_under_the_old_name_are_listed_by_time_and_pruned(tmp_path: Path):
+    data = make_data_dir(tmp_path)
+    folder = tmp_path / "data_backups"
+    folder.mkdir()
+    for stamp in ("20261001_090000", "20261002_090000"):
+        (folder / f"lemonrind_backup_{stamp}.zip").write_bytes(b"old")
+
+    create_backup(data, folder, keep=2, now=datetime(2026, 10, 3, 9, 0, 0))
+
+    # The new zip is the newest even though "citraia" sorts before "lemonrind"; the oldest old zip was pruned.
+    assert [p.name for p in list_backups(folder)] == [
+        "citraia_backup_20261003_090000.zip",
+        "lemonrind_backup_20261002_090000.zip",
+    ]

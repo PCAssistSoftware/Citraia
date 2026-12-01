@@ -5,14 +5,14 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from lemonrind.chats import ChatRepository
-from lemonrind.config import Settings
-from lemonrind.lemonade import ToolCall
-from lemonrind.modules import ToolResult, build_registry
-from lemonrind.storage import Database
-from lemonrind.storage.migrations import MIGRATIONS, apply_migrations
-from lemonrind.terminal.chatloop import ChatLoop
-from lemonrind.terminal.streaming import describe_tool
+from citraia.chats import ChatRepository
+from citraia.config import Settings
+from citraia.lemonade import ToolCall
+from citraia.modules import ToolResult, build_registry
+from citraia.storage import Database
+from citraia.storage.migrations import MIGRATIONS, apply_migrations
+from citraia.terminal.chatloop import ChatLoop
+from citraia.terminal.streaming import describe_tool
 from tests.conftest import NullMemoryClient
 from tests.test_chatloop import FakeClient, ScriptedConsole
 from tests.test_memory import FakeMemoryClient

@@ -7,9 +7,9 @@ from datetime import UTC, datetime, timedelta
 from nicegui import ui
 from nicegui.testing import User
 
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.webui.context import AppContext
-from lemonrind.webui.usage_dialog import PERIODS, period_start
+from citraia.lemonade.events import RequestStats
+from citraia.webui.context import AppContext
+from citraia.webui.usage_dialog import PERIODS, period_start
 from tests.conftest import elements
 from tests.test_settings_sections import settle
 

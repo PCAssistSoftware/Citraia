@@ -10,25 +10,25 @@ from typing import Any
 import pytest
 from rich.console import Console
 
-from lemonrind.chats import (
+from citraia.chats import (
     ChatRepository,
     ChatSession,
     StoredMessage,
     export_markdown,
     safe_filename,
 )
-from lemonrind.chats.export import MAX_RESULT_CHARS
-from lemonrind.chats.models import ChatSession as Session
-from lemonrind.config import Settings
-from lemonrind.lemonade import ToolCall
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.models import Health, LoadedModel, ModelInfo
-from lemonrind.logging_setup import configure_logging, log_path
-from lemonrind.storage import Database
-from lemonrind.terminal.chatloop import ChatLoop
-from lemonrind.terminal.modelpicker import choose_model, show_models, switch_model
-from lemonrind.webui import app as web_app
-from lemonrind.webui.context import AppContext
+from citraia.chats.export import MAX_RESULT_CHARS
+from citraia.chats.models import ChatSession as Session
+from citraia.config import Settings
+from citraia.lemonade import ToolCall
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.models import Health, LoadedModel, ModelInfo
+from citraia.logging_setup import configure_logging, log_path
+from citraia.storage import Database
+from citraia.terminal.chatloop import ChatLoop
+from citraia.terminal.modelpicker import choose_model, show_models, switch_model
+from citraia.webui import app as web_app
+from citraia.webui.context import AppContext
 from tests.test_chatloop import FakeClient, ScriptedConsole
 
 NOW = datetime(2026, 10, 2, 12, 0, tzinfo=UTC)
@@ -52,7 +52,7 @@ def clean_root_logger():
 def test_warnings_from_any_module_land_in_the_log_file(tmp_path: Path, clean_root_logger):
     path = configure_logging(tmp_path, to_screen=False)
 
-    logging.getLogger("lemonrind.modules.memory").warning("Could not embed text", exc_info=False)
+    logging.getLogger("citraia.modules.memory").warning("Could not embed text", exc_info=False)
     logging.getLogger("httpx").info(
         "GET http://x 200 OK"
     )  # chatty libraries are kept at WARNING and above
@@ -61,7 +61,7 @@ def test_warnings_from_any_module_land_in_the_log_file(tmp_path: Path, clean_roo
 
     text = path.read_text(encoding="utf-8")
     assert path == log_path(tmp_path) and path.parent.name == "logs"
-    assert "WARNING lemonrind.modules.memory: Could not embed text" in text
+    assert "WARNING citraia.modules.memory: Could not embed text" in text
     assert "GET http://x" not in text
 
 
@@ -69,7 +69,7 @@ def test_configuring_twice_does_not_write_every_line_twice(tmp_path: Path, clean
     configure_logging(tmp_path, to_screen=False)
     path = configure_logging(tmp_path, to_screen=False)
 
-    logging.getLogger("lemonrind.test").warning("only once")
+    logging.getLogger("citraia.test").warning("only once")
     for handler in clean_root_logger.handlers:
         handler.flush()
 
@@ -317,7 +317,7 @@ def test_listening_on_the_network_without_a_password_is_warned_about(
     monkeypatch.setattr(web_app.app, "on_startup", lambda fn: None)
     monkeypatch.setattr(web_app.app, "on_shutdown", lambda fn: None)
     monkeypatch.setattr(web_app.app, "add_static_files", lambda *a, **k: None)
-    monkeypatch.delenv("LEMONRIND_PASSWORD", raising=False)
+    monkeypatch.delenv("CITRAIA_PASSWORD", raising=False)
     root = logging.getLogger()
     before = list(root.handlers)
 
@@ -351,7 +351,7 @@ def test_ctrl_c_stops_the_web_app_quietly(tmp_path: Path, monkeypatch, capsys):
         if handler not in before:
             root.removeHandler(handler)
             handler.close()
-    assert "Lemon Rind stopped." in capsys.readouterr().out
+    assert "Citraia stopped." in capsys.readouterr().out
 
 
 # --- the terminal model picker ---------------------------------------------------------------------------------------------------
@@ -505,7 +505,7 @@ def test_the_web_app_opens_the_browser_after_start_up_unless_told_not_to(
 
 
 def test_the_image_defaults_match_the_other_editions():
-    from lemonrind.config import ImageSettings
+    from citraia.config import ImageSettings
 
     images = ImageSettings()
     assert (images.width, images.height) == (512, 512)
@@ -517,19 +517,19 @@ def test_the_image_defaults_match_the_other_editions():
 
 
 def test_the_log_can_be_cleared_while_the_app_keeps_logging_to_it(tmp_path: Path):
-    from lemonrind.logging_setup import clear_logs, configure_logging, log_path
+    from citraia.logging_setup import clear_logs, configure_logging, log_path
 
     root = logging.getLogger()
     before = list(root.handlers)
     try:
         configure_logging(tmp_path, to_screen=False)
-        logging.getLogger("lemonrind.test").warning("before clearing")
-        older = log_path(tmp_path).with_name("lemonrind.log.1")
+        logging.getLogger("citraia.test").warning("before clearing")
+        older = log_path(tmp_path).with_name("citraia.log.1")
         older.write_text("an older copy", encoding="utf-8")
         assert "before clearing" in log_path(tmp_path).read_text(encoding="utf-8")
 
         clear_logs(tmp_path)
-        logging.getLogger("lemonrind.test").warning("after clearing")
+        logging.getLogger("citraia.test").warning("after clearing")
 
         text = log_path(tmp_path).read_text(encoding="utf-8")
         assert "before clearing" not in text and "after clearing" in text
@@ -542,7 +542,7 @@ def test_the_log_can_be_cleared_while_the_app_keeps_logging_to_it(tmp_path: Path
 
 
 def test_a_harmless_windows_connection_reset_is_not_logged_but_real_errors_are(tmp_path: Path):
-    from lemonrind.logging_setup import configure_logging, log_path
+    from citraia.logging_setup import configure_logging, log_path
 
     root = logging.getLogger()
     before = list(root.handlers)

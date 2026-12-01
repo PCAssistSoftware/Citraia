@@ -24,7 +24,7 @@
     "mypy-type-checker.reportingScope": "workspace",
     "ruff.importStrategy": "fromEnvironment",
 
-    // lemonrind.sh must keep Unix line endings (Linux cannot run a script saved with Windows ones).
+    // citraia.sh must keep Unix line endings (Linux cannot run a script saved with Windows ones).
     "[shellscript]": {
         "files.eol": "\n"
     },

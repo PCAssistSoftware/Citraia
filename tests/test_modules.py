@@ -9,9 +9,9 @@ from pathlib import Path
 import httpx2 as httpx
 import pytest
 
-from lemonrind.config import Settings
-from lemonrind.lemonade import ToolCall
-from lemonrind.modules import (
+from citraia.config import Settings
+from citraia.lemonade import ToolCall
+from citraia.modules import (
     FileSystemModule,
     Module,
     ModuleRegistry,
@@ -22,9 +22,9 @@ from lemonrind.modules import (
     build_registry,
     tool_from_function,
 )
-from lemonrind.modules.filesystem import PathSandbox
-from lemonrind.modules.utilities import evaluate
-from lemonrind.storage import Database
+from citraia.modules.filesystem import PathSandbox
+from citraia.modules.utilities import evaluate
+from citraia.storage import Database
 from tests.conftest import NullMemoryClient
 
 
@@ -426,7 +426,7 @@ async def test_web_search_needs_an_address():
 
 
 async def test_pieces_end_at_a_line_never_in_the_middle_of_one():
-    from lemonrind.modules.tool import Tool
+    from citraia.modules.tool import Tool
 
     async def lines(_arguments: object) -> str:
         return "\n".join(f"line {n:03d} of the listing" for n in range(1, 40))

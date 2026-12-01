@@ -7,12 +7,12 @@ from pathlib import Path
 
 from nicegui.testing import User
 
-from lemonrind.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.webui.bubbles import ToolChip
-from lemonrind.webui.context import AppContext, set_context
-from lemonrind.webui.page import register_pages
-from lemonrind.webui.stats import TIP_ERROR_CHARS, _chip_tooltip, group_chips, short_error
+from citraia.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
+from citraia.lemonade.events import RequestStats
+from citraia.webui.bubbles import ToolChip
+from citraia.webui.context import AppContext, set_context
+from citraia.webui.page import register_pages
+from citraia.webui.stats import TIP_ERROR_CHARS, _chip_tooltip, group_chips, short_error
 from tests.conftest import elements
 from tests.test_webui import FakeLemonade, make_context, send
 

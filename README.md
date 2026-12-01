@@ -1,6 +1,8 @@
-# Lemon Rind
+# Citraia
 
-### "All the zest, none of the cloud."
+### When life gives you Lemonade, put it to work.
+
+A local, living AI agent for Lemonade Server - all the zest, none of the cloud.
 
 A local AI assistant for [Lemonade Server](https://lemonade-server.ai/), written in Python. Everything runs on your own machine, including the model: your chats, memories and documents
 never leave it. Use it in your browser, or in a terminal.
@@ -17,7 +19,7 @@ An animated holographic cat avatar keeps you company while it works: it listens 
 
 ![The three cats, and the avatar listening, thinking, speaking and asleep](screenshots/avatar.png)
 
-This is the Python edition, the main one, and it started as a learning project: the code is commented to explain the Python ideas as they appear. There is also a [Blazor edition](https://github.com/PCAssistSoftware/LemonRind) in C#, which follows this one; the older WPF and Avalonia editions in the same repository are archived.
+This is the Python edition, the main one, and it started as a learning project: the code is commented to explain the Python ideas as they appear. There is also a [Blazor edition](https://github.com/PCAssistSoftware/Citraia_DotNet) in C#, which follows this one; the older WPF and Avalonia editions in the same repository are archived.
 
 ## What you need
 
@@ -37,15 +39,15 @@ This is the Python edition, the main one, and it started as a learning project: 
 [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/) puts the app in its own private environment, so it cannot clash with anything else on the computer. uv also fetches Python 3.12 or newer if you don't have it.
 
 ```bash
-uv tool install git+https://github.com/PCAssistSoftware/LemonRind_Python
-lemonrind-web                    # or: lemonrind  for the terminal chat
+uv tool install git+https://github.com/PCAssistSoftware/Citraia
+citraia-web                    # or: citraia  for the terminal chat
 ```
 
 Or with pipx (the same result, but it needs Python 3.12 or newer to be installed already):
 
 ```bash
-pipx install git+https://github.com/PCAssistSoftware/LemonRind_Python
-lemonrind-web                    # or: lemonrind  for the terminal chat
+pipx install git+https://github.com/PCAssistSoftware/Citraia
+citraia-web                    # or: citraia  for the terminal chat
 ```
 
 If the command is not found afterwards, run `uv tool update-shell` (or `pipx ensurepath`) and open a new terminal.
@@ -55,15 +57,17 @@ Behind an antivirus program that scans secure connections, add `--system-certs` 
 #### Update it
 
 ```bash
-uv tool upgrade lemonrind        # if you installed with uv
-pipx upgrade lemonrind           # if you installed with pipx
+uv tool upgrade citraia        # if you installed with uv
+pipx upgrade citraia           # if you installed with pipx
 ```
+
+**Coming from Lemon Rind?** Citraia was called Lemon Rind before version 0.3.0. An installed copy under the old name does not update to the new one: remove it (`uv tool uninstall lemonrind` or `pipx uninstall lemonrind`), then install Citraia as above. Your chats, settings and memories carry over: the old data folder and database are renamed the first time Citraia starts, the old `LEMONRIND_PASSWORD` and `LEMONRIND_DATA_DIR` environment variables still work, and memory packs exported by Lemon Rind can be imported.
 
 #### Remove it
 
 ```bash
-uv tool uninstall lemonrind      # if you installed with uv
-pipx uninstall lemonrind         # if you installed with pipx
+uv tool uninstall citraia      # if you installed with uv
+pipx uninstall citraia         # if you installed with pipx
 ```
 
 Your chats and settings are kept in the data folder (see below), so neither of these touches them.
@@ -71,8 +75,8 @@ Your chats and settings are kept in the data folder (see below), so neither of t
 ### Option 2: run it from a copy of the source
 
 ```bash
-git clone https://github.com/PCAssistSoftware/LemonRind_Python.git
-cd LemonRind_Python
+git clone https://github.com/PCAssistSoftware/Citraia.git
+cd Citraia
 ```
 
 No git? Use the green **Code** button on GitHub, choose **Download ZIP**, unzip it, and open a terminal in that folder.
@@ -80,10 +84,10 @@ No git? Use the green **Code** button on GitHub, choose **Download ZIP**, unzip 
 #### Linux and macOS
 
 ```bash
-bash lemonrind.sh      # creates its own environment on the first run, then starts the web app
+bash citraia.sh      # creates its own environment on the first run, then starts the web app
 ```
 
-`bash lemonrind.sh chat` starts the terminal chat instead, and anything else on the line (for example `--port 8090 --no-browser`) goes to the web app.
+`bash citraia.sh chat` starts the terminal chat instead, and anything else on the line (for example `--port 8090 --no-browser`) goes to the web app.
 
 #### Windows (PowerShell)
 
@@ -91,7 +95,7 @@ bash lemonrind.sh      # creates its own environment on the first run, then star
 py -3 -m venv .venv                  # a private environment for this project
 .venv\Scripts\Activate.ps1
 pip install -e .
-lemonrind-web                        # opens your browser; or: lemonrind  for the terminal chat
+citraia-web                        # opens your browser; or: citraia  for the terminal chat
 ```
 
 ### Open it
@@ -101,7 +105,7 @@ However you started it, the web app opens in your browser at **http://127.0.0.1:
 **Is port 8080 already used by another program?** Start it on a different port with `--port`, and open that one instead:
 
 ```bash
-lemonrind-web --port 8090          # from a source copy: bash lemonrind.sh --port 8090
+citraia-web --port 8090          # from a source copy: bash citraia.sh --port 8090
 ```
 
 If you forget, it stops straight away with a message that the port is in use and suggests another.
@@ -111,7 +115,7 @@ If you forget, it stops straight away with a message that the port is in use and
 Point it at your Lemonade Server in **Settings > Lemonade**, or on the command line:
 
 ```bash
-lemonrind-web --base-url http://my-server:13305/v1/
+citraia-web --base-url http://my-server:13305/v1/
 ```
 
 The default is `http://localhost:13305/v1/`.
@@ -123,34 +127,34 @@ By default the web app listens on this computer only, so no other device can rea
 **1. Set a password first.** Without one, anything that can reach the address could read your chats and make the assistant run its tools.
 
 ```bash
-export LEMONRIND_PASSWORD='something long'          # Linux and macOS
+export CITRAIA_PASSWORD='something long'          # Linux and macOS
 ```
 
 ```powershell
-$env:LEMONRIND_PASSWORD = "something long"          # Windows PowerShell
+$env:CITRAIA_PASSWORD = "something long"          # Windows PowerShell
 ```
 
 **2. Start it listening on the network.** Add `--port 8090` if 8080 is taken, and `--no-browser` on a computer with no screen:
 
 ```bash
-lemonrind-web --host 0.0.0.0
+citraia-web --host 0.0.0.0
 ```
 
 **3. Open it from the other device** using this computer's name or IP address and the port, for example `http://ubuntu:8080` or `http://192.168.1.20:8080`. An IP address is the safer choice for a phone, which often cannot look up computer names. To find this computer's address: `hostname -I` on Linux, `ipconfig` on Windows.
 
-**4. If it still cannot be reached, check the firewall** on the computer running Lemon Rind. On Ubuntu: `sudo ufw allow 8080/tcp` (use your own port). On Windows, allow the app when the firewall asks the first time you start it.
+**4. If it still cannot be reached, check the firewall** on the computer running Citraia. On Ubuntu: `sudo ufw allow 8080/tcp` (use your own port). On Windows, allow the app when the firewall asks the first time you start it.
 
 Every page then asks for the password once. It travels over plain HTTP, so use it on a network you trust, and never make the port reachable from the internet. Without a password, listening on the network prints a warning.
 
 ## Command-line options
 
-These work with `lemonrind-web` (the web app) and `lemonrind` (the terminal chat). From a source copy on Linux or macOS, put them after `bash lemonrind.sh`.
+These work with `citraia-web` (the web app) and `citraia` (the terminal chat). From a source copy on Linux or macOS, put them after `bash citraia.sh`.
 
 | Option | For | Meaning |
 |---|---|---|
 | `--port PORT` | web | the port to listen on (default `8080`; choose another if something else uses it) |
 | `--host ADDRESS` | web | the address to listen on (default `127.0.0.1`, this computer only; `0.0.0.0` shares it on your network) |
-| `--password` | web | require a password (better: the `LEMONRIND_PASSWORD` environment variable) |
+| `--password` | web | require a password (better: the `CITRAIA_PASSWORD` environment variable) |
 | `--no-browser` | web | do not open a browser tab on start-up |
 | `--base-url URL` | both | the Lemonade API address |
 | `--data-dir DIR` | both | where the data folder is |
@@ -185,7 +189,7 @@ Every capability beyond the chat is a module you switch on or off in **Settings 
 | **Web reader** | reads one page (the direct reader refuses private network addresses and checks every redirect), or crawls a site when a Firecrawl key is set |
 | **File system** | reads and writes files in a workspace folder and any extra folders you allow; writes ask first and show what will change |
 | **Coder** | finds, searches, outlines, reads and edits the files of a project folder; edits must match exactly once, are syntax-checked (Python, C#, JSON, TOML, XML; Visual Basic gets a warning) and show a diff before you approve them |
-| **Memory** | learns lasting facts about you from your messages and recalls the relevant ones in later chats; ask it to "remember that..." and it saves the fact at once. Reviewable, editable and pinnable in Settings, and exportable as a **memory pack** (a small JSON file) to import into another copy of Lemon Rind, Python or .NET |
+| **Memory** | learns lasting facts about you from your messages and recalls the relevant ones in later chats; ask it to "remember that..." and it saves the fact at once. Reviewable, editable and pinnable in Settings, and exportable as a **memory pack** (a small JSON file) to import into another copy of Citraia, Python or .NET |
 | **Knowledge bases** | answers from your own documents: files, folders (subfolders included), web pages, notes and pictures (read by the vision model that is loaded), searched by meaning and attached per chat. A folder can be **checked for changes**: only new and changed files are read again, and deleted ones are dropped. A chat model that is already loaded writes a short **summary** of each document in the background (never loading one for it); summaries are searched with the documents, which helps broad questions, and can be read in Settings. Each one is a single `.kb` file you can download and add on another computer without re-reading the documents; if the other computer uses a different embedding model, one button re-embeds it |
 | **MCP servers** | uses tools from other programs through the Model Context Protocol; paste a server's JSON to add it, and each new server asks permission before each tool use |
 | **Images** | draws pictures with an image model on Lemonade, asking first; Save and Copy buttons sit under each picture |
@@ -222,7 +226,7 @@ Markdown** with the thinking, tool use and pictures kept.
 
 ### The terminal chat
 
-`lemonrind` is the same assistant in a terminal, with the same settings and the same saved chats. `/help` lists every command: `/chats`, `/open`, `/search`, `/rename`, `/folder`, `/tag`, `/export`,
+`citraia` is the same assistant in a terminal, with the same settings and the same saved chats. `/help` lists every command: `/chats`, `/open`, `/search`, `/rename`, `/folder`, `/tag`, `/export`,
 `/models`, `/model`, `/persona`, `/prompt`, `/attach`, `/modules`, `/memories`, `/kb`, `/mcp`, `/jobs` and more.
 
 ## A closer look
@@ -243,19 +247,19 @@ Every screen, including all fourteen Settings sections, the phone layout and the
 Almost everything is in the **Settings** dialog (the gear in the header), laid out in sections: Lemonade, Assistant, Persona, Interface, Storage, Web search, File system access, Image generation,
 Memory, Auto-backup, Modules, Knowledge bases, MCP servers and Scheduler. They are saved in `settings.json` in the data folder, which you can also edit by hand.
 
-The data folder is `data/` in the project folder when you run from a checkout. An installed copy (Option 1) has no project folder, so it uses a fixed place for your user instead: `%LOCALAPPDATA%\LemonRind` on Windows, `~/Library/Application Support/LemonRind` on macOS and `~/.local/share/lemonrind` on Linux. To use another place, pass `--data-dir`, set `LEMONRIND_DATA_DIR`, or choose it in Settings > Storage. The app's own log is `logs/lemonrind.log` inside the data folder. The other start-up options are listed under Command-line options above.
+The data folder is `data/` in the project folder when you run from a checkout. An installed copy (Option 1) has no project folder, so it uses a fixed place for your user instead: `%LOCALAPPDATA%\Citraia` on Windows, `~/Library/Application Support/Citraia` on macOS and `~/.local/share/citraia` on Linux. To use another place, pass `--data-dir`, set `CITRAIA_DATA_DIR`, or choose it in Settings > Storage. The app's own log is `logs/citraia.log` inside the data folder. The other start-up options are listed under Command-line options above.
 
 ## What it is built with
 
 Python, with [NiceGUI](https://nicegui.io/) for the web interface, the official `openai` SDK to talk to Lemonade, the official `mcp` SDK for MCP, `pydantic` for settings and data, SQLite for storage,
-`APScheduler` for schedules and `Rich` for the terminal. There is no AI agent framework: the tool loop is about 150 lines you can read in `src/lemonrind/chats/conversation.py`. The full list
+`APScheduler` for schedules and `Rich` for the terminal. There is no AI agent framework: the tool loop is about 150 lines you can read in `src/citraia/chats/conversation.py`. The full list
 of libraries is in `pyproject.toml`.
 
 ## Status and known limits
 
 - The code has an automated test suite (it needs no server) and is checked with `ruff`, `mypy`, `bandit` and `pip-audit`; `scripts/audit.ps1` runs every check in one go on Windows
 - All four search services (SearXNG, Jina, Tavily and Firecrawl) have been tried against the real services
-- The launcher script `lemonrind.sh` has been run on Linux and under Git Bash on Windows; macOS is not yet tested
+- The launcher script `citraia.sh` has been run on Linux and under Git Bash on Windows; macOS is not yet tested
 - The database is the Python edition's own design: its data folder is not interchangeable with the .NET editions'
 
 See [`CHANGELOG.md`](CHANGELOG.md) for what changed in each version.
@@ -268,7 +272,7 @@ Using VS Code? The folder includes a `.vscode` setup (run and debug, the Testing
 pip install -e ".[dev]"       # the app plus the developer tools (newest versions that fit pyproject.toml)
 uv sync --extra dev           # or: exactly the versions in uv.lock (pip install uv first)
 pytest                        # run the tests
-pytest --cov=lemonrind        # and see which lines they never run
+pytest --cov=citraia        # and see which lines they never run
 ruff check . && ruff format . # lint and format
 mypy src tests                # check the type hints
 bandit -q -c pyproject.toml -r src   # security scan of the code

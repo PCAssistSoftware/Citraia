@@ -12,17 +12,17 @@ import sys
 import pytest
 
 ENTRY_POINTS = [
-    "lemonrind.cli",
-    "lemonrind.webui.app",
-    "lemonrind.chats",
-    "lemonrind.modules",
-    "lemonrind.modules.scheduler",
-    "lemonrind.modules.mcp",
-    "lemonrind.modules.knowledge",
-    "lemonrind.modules.memory",
-    "lemonrind.lemonade",
-    "lemonrind.terminal.chatloop",
-    "lemonrind.webui.page",
+    "citraia.cli",
+    "citraia.webui.app",
+    "citraia.chats",
+    "citraia.modules",
+    "citraia.modules.scheduler",
+    "citraia.modules.mcp",
+    "citraia.modules.knowledge",
+    "citraia.modules.memory",
+    "citraia.lemonade",
+    "citraia.terminal.chatloop",
+    "citraia.webui.page",
 ]
 
 

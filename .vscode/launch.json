@@ -3,19 +3,19 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Lemon Rind: web app (your real data)",
+            "name": "Citraia: web app (your real data)",
             "type": "debugpy",
             "request": "launch",
-            "module": "lemonrind.webui",
+            "module": "citraia.webui",
             "args": [],
             "console": "integratedTerminal",
             "justMyCode": true
         },
         {
-            "name": "Lemon Rind: web app (scratch data, no browser)",
+            "name": "Citraia: web app (scratch data, no browser)",
             "type": "debugpy",
             "request": "launch",
-            "module": "lemonrind.webui",
+            "module": "citraia.webui",
             // data_dev/ is a separate data folder, so testing a change cannot touch your real chats, memories or settings.
             // The first time, open Settings > Lemonade and enter your Lemonade address: it is saved in data_dev, not in your real data.
             "args": ["--no-browser", "--port", "8090", "--data-dir", "${workspaceFolder}/data_dev"],
@@ -23,10 +23,10 @@
             "justMyCode": true
         },
         {
-            "name": "Lemon Rind: terminal chat",
+            "name": "Citraia: terminal chat",
             "type": "debugpy",
             "request": "launch",
-            "module": "lemonrind",
+            "module": "citraia",
             "args": [],
             "console": "integratedTerminal",
             "justMyCode": true

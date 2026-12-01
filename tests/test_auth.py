@@ -9,8 +9,8 @@ from nicegui import ui
 from nicegui.testing import User
 from starlette.middleware import Middleware
 
-from lemonrind.webui import auth
-from lemonrind.webui.auth import (
+from citraia.webui import auth
+from citraia.webui.auth import (
     LoginThrottle,
     load_or_create_secret,
     password_ok,

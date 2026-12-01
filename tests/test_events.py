@@ -1,6 +1,6 @@
 """Tests for the prompt-progress arithmetic (a plain class, so the tests are plain functions)."""
 
-from lemonrind.lemonade.events import PromptProgress
+from citraia.lemonade.events import PromptProgress
 
 
 def test_percent_ignores_tokens_served_from_the_cache():

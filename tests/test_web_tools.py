@@ -8,14 +8,14 @@ from pathlib import Path
 import httpx2 as httpx
 import pytest
 
-from lemonrind import security
-from lemonrind.config import Settings, WebSearchSettings
-from lemonrind.modules import search_engines
-from lemonrind.modules.ssrf import FetchError, SafeFetcher, is_public_ipv4
-from lemonrind.modules.tool import ToolError
-from lemonrind.modules.web_reader import WebReaderModule
-from lemonrind.modules.web_search import WebSearchModule
-from lemonrind.security import sanitize_untrusted
+from citraia import security
+from citraia.config import Settings, WebSearchSettings
+from citraia.modules import search_engines
+from citraia.modules.ssrf import FetchError, SafeFetcher, is_public_ipv4
+from citraia.modules.tool import ToolError
+from citraia.modules.web_reader import WebReaderModule
+from citraia.modules.web_search import WebSearchModule
+from citraia.security import sanitize_untrusted
 
 ZWSP = chr(0x200B)  # zero-width space
 CYRILLIC_O = chr(0x043E)
@@ -767,8 +767,8 @@ async def test_a_fetch_that_somehow_yields_neither_a_page_nor_a_redirect_is_an_e
 
 
 async def test_a_page_longer_than_one_piece_is_read_on_to_the_end_through_read_more():
-    from lemonrind.lemonade import ToolCall
-    from lemonrind.modules.registry import ModuleRegistry
+    from citraia.lemonade import ToolCall
+    from citraia.modules.registry import ModuleRegistry
 
     numbered = " ".join(f"item{n:04d}" for n in range(1, 2001))  # 2,000 words, 18,000 characters
     page = f"<html><body><p>{numbered}</p></body></html>"

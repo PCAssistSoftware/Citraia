@@ -5,8 +5,8 @@ from __future__ import annotations
 from nicegui import ui
 from nicegui.testing import User
 
-from lemonrind.webui import slash
-from lemonrind.webui.context import AppContext
+from citraia.webui import slash
+from citraia.webui.context import AppContext
 from tests.test_webui import FakeLemonade, send
 
 # --- reading what was typed ------------------------------------------------------------------------------------

@@ -531,6 +531,78 @@ wheels = [
 ]
 
 [[package]]
+name = "citraia"
+version = "0.3.0"
+source = { editable = "." }
+dependencies = [
+    { name = "aiohttp" },
+    { name = "apscheduler" },
+    { name = "httpx2" },
+    { name = "mcp" },
+    { name = "nicegui" },
+    { name = "numpy" },
+    { name = "openai" },
+    { name = "openpyxl" },
+    { name = "pillow" },
+    { name = "pydantic" },
+    { name = "pypdf" },
+    { name = "python-docx" },
+    { name = "regex" },
+    { name = "rich" },
+    { name = "starlette" },
+    { name = "tree-sitter" },
+    { name = "tree-sitter-c-sharp" },
+    { name = "tree-sitter-vb-dotnet" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
+    { name = "tzlocal" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "bandit" },
+    { name = "mypy" },
+    { name = "pip-audit" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+    { name = "truststore" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aiohttp", specifier = ">=3.9" },
+    { name = "apscheduler", specifier = ">=3.10,<4" },
+    { name = "bandit", extras = ["toml"], marker = "extra == 'dev'", specifier = ">=1.7" },
+    { name = "httpx2", specifier = ">=2.13" },
+    { name = "mcp", specifier = ">=2" },
+    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
+    { name = "nicegui", specifier = ">=3.0" },
+    { name = "numpy", specifier = ">=2" },
+    { name = "openai", specifier = ">=1.50" },
+    { name = "openpyxl", specifier = ">=3.1" },
+    { name = "pillow", specifier = ">=10" },
+    { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.7" },
+    { name = "pydantic", specifier = ">=2.7" },
+    { name = "pypdf", specifier = ">=4" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
+    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24" },
+    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },
+    { name = "python-docx", specifier = ">=1" },
+    { name = "regex", specifier = ">=2024" },
+    { name = "rich", specifier = ">=13" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
+    { name = "starlette", specifier = ">=0.37" },
+    { name = "tree-sitter", specifier = ">=0.23" },
+    { name = "tree-sitter-c-sharp", specifier = ">=0.23" },
+    { name = "tree-sitter-vb-dotnet", specifier = ">=0.3" },
+    { name = "truststore", marker = "extra == 'dev'", specifier = ">=0.9" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
+    { name = "tzlocal", specifier = ">=5" },
+]
+provides-extras = ["dev"]
+
+[[package]]
 name = "click"
 version = "8.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1149,78 +1221,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
 ]
-
-[[package]]
-name = "lemonrind"
-version = "0.2.23"
-source = { editable = "." }
-dependencies = [
-    { name = "aiohttp" },
-    { name = "apscheduler" },
-    { name = "httpx2" },
-    { name = "mcp" },
-    { name = "nicegui" },
-    { name = "numpy" },
-    { name = "openai" },
-    { name = "openpyxl" },
-    { name = "pillow" },
-    { name = "pydantic" },
-    { name = "pypdf" },
-    { name = "python-docx" },
-    { name = "regex" },
-    { name = "rich" },
-    { name = "starlette" },
-    { name = "tree-sitter" },
-    { name = "tree-sitter-c-sharp" },
-    { name = "tree-sitter-vb-dotnet" },
-    { name = "tzdata", marker = "sys_platform == 'win32'" },
-    { name = "tzlocal" },
-]
-
-[package.optional-dependencies]
-dev = [
-    { name = "bandit" },
-    { name = "mypy" },
-    { name = "pip-audit" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-cov" },
-    { name = "ruff" },
-    { name = "truststore" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiohttp", specifier = ">=3.9" },
-    { name = "apscheduler", specifier = ">=3.10,<4" },
-    { name = "bandit", extras = ["toml"], marker = "extra == 'dev'", specifier = ">=1.7" },
-    { name = "httpx2", specifier = ">=2.13" },
-    { name = "mcp", specifier = ">=2" },
-    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
-    { name = "nicegui", specifier = ">=3.0" },
-    { name = "numpy", specifier = ">=2" },
-    { name = "openai", specifier = ">=1.50" },
-    { name = "openpyxl", specifier = ">=3.1" },
-    { name = "pillow", specifier = ">=10" },
-    { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.7" },
-    { name = "pydantic", specifier = ">=2.7" },
-    { name = "pypdf", specifier = ">=4" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
-    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24" },
-    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },
-    { name = "python-docx", specifier = ">=1" },
-    { name = "regex", specifier = ">=2024" },
-    { name = "rich", specifier = ">=13" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
-    { name = "starlette", specifier = ">=0.37" },
-    { name = "tree-sitter", specifier = ">=0.23" },
-    { name = "tree-sitter-c-sharp", specifier = ">=0.23" },
-    { name = "tree-sitter-vb-dotnet", specifier = ">=0.3" },
-    { name = "truststore", marker = "extra == 'dev'", specifier = ">=0.9" },
-    { name = "tzdata", marker = "sys_platform == 'win32'" },
-    { name = "tzlocal", specifier = ">=5" },
-]
-provides-extras = ["dev"]
 
 [[package]]
 name = "librt"

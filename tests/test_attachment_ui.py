@@ -12,9 +12,9 @@ from nicegui.elements.upload_files import SmallFileUpload
 from nicegui.testing import User
 from PIL import Image
 
-from lemonrind.attachments import attachments_dir, has_image, text_of
-from lemonrind.lemonade.models import ModelInfo
-from lemonrind.webui.context import AppContext
+from citraia.attachments import attachments_dir, has_image, text_of
+from citraia.lemonade.models import ModelInfo
+from citraia.webui.context import AppContext
 from tests.test_model_ui import box
 from tests.test_settings_sections import settle
 

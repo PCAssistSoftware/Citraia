@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from lemonrind.chats.text import (
+from citraia.chats.text import (
     DEFAULT_TITLE,
     SNIPPET_END,
     SNIPPET_START,

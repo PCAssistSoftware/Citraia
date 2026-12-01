@@ -7,11 +7,11 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from lemonrind.chats import ChatRepository, Conversation
-from lemonrind.lemonade import ChatEvent, Finished, PromptProgress, ReasoningDelta, TextDelta
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.storage import Database
+from citraia.chats import ChatRepository, Conversation
+from citraia.lemonade import ChatEvent, Finished, PromptProgress, ReasoningDelta, TextDelta
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.events import RequestStats
+from citraia.storage import Database
 
 
 class ScriptedStreamer:

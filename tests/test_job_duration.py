@@ -7,8 +7,8 @@ import re
 
 import pytest
 
-from lemonrind.chats import format_duration
-from lemonrind.modules.scheduler import JobOutcome
+from citraia.chats import format_duration
+from citraia.modules.scheduler import JobOutcome
 from tests.test_scheduler import FakeLemonade as SchedulerLemonade
 from tests.test_scheduler import (
     FakeRunner,

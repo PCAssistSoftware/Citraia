@@ -14,13 +14,13 @@ from typing import cast
 import pytest
 from rich.console import Console
 
-from lemonrind.chats import DEFAULT_TITLE, ChatRepository
-from lemonrind.config import Settings
-from lemonrind.lemonade import ChatEvent, Finished, ReasoningDelta, TextDelta
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.storage import Database
-from lemonrind.terminal.chatloop import ChatLoop
+from citraia.chats import DEFAULT_TITLE, ChatRepository
+from citraia.config import Settings
+from citraia.lemonade import ChatEvent, Finished, ReasoningDelta, TextDelta
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.events import RequestStats
+from citraia.storage import Database
+from citraia.terminal.chatloop import ChatLoop
 
 
 class ScriptedConsole(Console):

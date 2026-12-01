@@ -7,9 +7,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lemonrind"
-version = "0.2.23"
-description = "Lemon Rind - a local AI agent for Lemonade Server (Python edition)"
+name = "citraia"
+version = "0.3.0"
+description = "Citraia - a local AI agent for Lemonade Server (Python edition)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -45,19 +45,19 @@ dev = [
     "pytest-asyncio>=0.24",
     "ruff>=0.6",
     "mypy>=1.10",      # static type checking:  mypy src tests
-    "pytest-cov>=5",   # test coverage:  pytest --cov=lemonrind
+    "pytest-cov>=5",   # test coverage:  pytest --cov=citraia
     "bandit[toml]>=1.7",  # security scan of our own code:  bandit -c pyproject.toml -r src
     "pip-audit>=2.7",  # looks the installed libraries up in the public vulnerability databases
     "truststore>=0.9",  # lets pip-audit use the operating system's certificates (needed behind some antivirus scanners)
 ]
 
 [project.scripts]
-# Creates a `lemonrind` command that runs lemonrind.cli:main
-lemonrind = "lemonrind.cli:main"
-lemonrind-web = "lemonrind.webui.app:main"
+# Creates a `citraia` command that runs citraia.cli:main
+citraia = "citraia.cli:main"
+citraia-web = "citraia.webui.app:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/lemonrind"]
+packages = ["src/citraia"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -65,7 +65,7 @@ asyncio_mode = "auto"
 # NiceGUI's test plugin gives tests a simulated browser (the `user` fixture) with no real browser needed.
 addopts = "-p nicegui.testing.user_plugin"
 main_file = ""
-markers = ["live: needs a real Lemonade server (run with LEMONRIND_LIVE=1)"]
+markers = ["live: needs a real Lemonade server (run with CITRAIA_LIVE=1)"]
 # A connection or file thrown away without closing it is a leak: fail the run rather than print a warning that
 # gets lost in the summary. (Tests close their databases automatically, see tests/conftest.py.)
 filterwarnings = ["error::ResourceWarning", "error::pytest.PytestUnraisableExceptionWarning"]

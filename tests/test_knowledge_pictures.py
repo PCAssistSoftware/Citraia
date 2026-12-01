@@ -6,12 +6,12 @@ from pathlib import Path
 
 from PIL import Image
 
-from lemonrind.config import Settings
-from lemonrind.embeddings import Embedder
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.models import Health, LoadedModel, ModelInfo
-from lemonrind.modules.knowledge import KnowledgeIngestor, KnowledgeRepository
-from lemonrind.modules.knowledge.pictures import (
+from citraia.config import Settings
+from citraia.embeddings import Embedder
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.models import Health, LoadedModel, ModelInfo
+from citraia.modules.knowledge import KnowledgeIngestor, KnowledgeRepository
+from citraia.modules.knowledge.pictures import (
     PictureError,
     is_picture,
     loaded_vision_model,

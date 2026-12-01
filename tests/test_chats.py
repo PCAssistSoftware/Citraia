@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from lemonrind.attachments import Attachment, stored_text
-from lemonrind.chats import DEFAULT_TITLE, ChatNotFoundError, ChatRepository
-from lemonrind.chats.text import SNIPPET_END, SNIPPET_START, parse_snippet
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.storage import Database
-from lemonrind.storage.migrations import MIGRATIONS
+from citraia.attachments import Attachment, stored_text
+from citraia.chats import DEFAULT_TITLE, ChatNotFoundError, ChatRepository
+from citraia.chats.text import SNIPPET_END, SNIPPET_START, parse_snippet
+from citraia.lemonade.events import RequestStats
+from citraia.storage import Database
+from citraia.storage.migrations import MIGRATIONS
 from tests.conftest import must
 
 
@@ -303,8 +303,8 @@ def test_a_tool_messages_failure_is_stored_and_read_back():
 
 
 def test_the_sql_helpers_refuse_anything_but_the_fixed_pieces_they_were_written_for(tmp_path):
-    from lemonrind.modules.mcp.repository import McpServerRepository
-    from lemonrind.modules.memory.repository import MemoryRepository
+    from citraia.modules.mcp.repository import McpServerRepository
+    from citraia.modules.memory.repository import MemoryRepository
 
     db = Database(":memory:")
     chat = ChatRepository(db).create_session()

@@ -8,10 +8,10 @@ from pathlib import Path
 
 from nicegui.testing import User
 
-from lemonrind.lemonade import ChatEvent, Finished, TextDelta
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.lemonade import ChatEvent, Finished, TextDelta
+from citraia.lemonade.events import RequestStats
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.test_settings_sections import settle
 from tests.test_webui import FakeLemonade, make_context, send
 

@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from lemonrind.config import Settings
-from lemonrind.lemonade import ToolCall
-from lemonrind.modules import CoderModule, FileSystemModule, ModuleRegistry, ToolError
-from lemonrind.modules import coder as coder_module
-from lemonrind.modules.coder import check_syntax, outline_python
+from citraia.config import Settings
+from citraia.lemonade import ToolCall
+from citraia.modules import CoderModule, FileSystemModule, ModuleRegistry, ToolError
+from citraia.modules import coder as coder_module
+from citraia.modules.coder import check_syntax, outline_python
 
 APP = '''"""A small app."""
 
@@ -139,7 +139,7 @@ def test_grep_reports_a_pattern_that_is_too_slow(
             raise TimeoutError
 
     # Patch through the imported object, not a dotted-name string: the NiceGUI test fixture removes the
-    # ``lemonrind`` package from sys.modules after a UI test, which breaks name-based lookups that run later.
+    # ``citraia`` package from sys.modules after a UI test, which breaks name-based lookups that run later.
     monkeypatch.setattr(coder_module.regex, "compile", lambda pattern, flags=0: Slow())
 
     with pytest.raises(ToolError, match="too slow"):
@@ -502,7 +502,7 @@ def test_a_file_the_checker_already_misreads_can_still_be_edited_without_a_refus
 
 
 def test_dotnet_files_are_only_recognised_by_their_extension():
-    from lemonrind.modules.dotnet_syntax import error_lines, kind_of
+    from citraia.modules.dotnet_syntax import error_lines, kind_of
 
     assert kind_of(Path("A.cs")) == "csharp" and kind_of(Path("a.VB")) == "vb"
     assert kind_of(Path("a.py")) is None and kind_of(Path("a.csproj")) is None
@@ -521,7 +521,7 @@ def test_a_visual_basic_edit_that_drops_an_end_statement_names_the_missing_block
 
 
 def test_visual_basic_block_balance_understands_the_forms_real_code_uses():
-    from lemonrind.modules.dotnet_syntax import vb_balance, vb_block_notes
+    from citraia.modules.dotnet_syntax import vb_balance, vb_block_notes
 
     balanced = """Imports System
 Namespace Demo

@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from nicegui.testing import User
 
-from lemonrind.config import Settings
-from lemonrind.modules import CoderModule, FileSystemModule, ToolError
-from lemonrind.modules.filesystem import PathSandbox
-from lemonrind.webui.context import AppContext
+from citraia.config import Settings
+from citraia.modules import CoderModule, FileSystemModule, ToolError
+from citraia.modules.filesystem import PathSandbox
+from citraia.webui.context import AppContext
 from tests.conftest import open_section
 from tests.test_settings_sections import box, save, settle
 

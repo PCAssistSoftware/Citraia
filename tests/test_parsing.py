@@ -1,6 +1,6 @@
 """Tests for turning raw streamed chunks into parsed pieces and final statistics."""
 
-from lemonrind.lemonade.client import build_stats, parse_chunk
+from citraia.lemonade.client import build_stats, parse_chunk
 from tests.conftest import make_chunk
 
 

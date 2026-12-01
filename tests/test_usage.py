@@ -6,8 +6,8 @@ from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 
-from lemonrind.chats import ChatRepository
-from lemonrind.chats.usage import (
+from citraia.chats import ChatRepository
+from citraia.chats.usage import (
     ALL_MODELS,
     UNKNOWN_MODEL,
     ToolUse,
@@ -17,10 +17,10 @@ from lemonrind.chats.usage import (
     compact,
     totals_of,
 )
-from lemonrind.lemonade import ToolCall
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.storage import Database
-from lemonrind.storage.migrations import MIGRATIONS, apply_migrations
+from citraia.lemonade import ToolCall
+from citraia.lemonade.events import RequestStats
+from citraia.storage import Database
+from citraia.storage.migrations import MIGRATIONS, apply_migrations
 from tests.test_tool_loop import RoundsStreamer, answer_round, make, tool_round
 
 NOW = datetime(2026, 10, 6, 12, 0, tzinfo=UTC)

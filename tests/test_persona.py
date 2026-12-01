@@ -9,14 +9,14 @@ import pytest
 from nicegui.testing import User
 from pydantic import ValidationError
 
-from lemonrind.chats import ChatRepository, Conversation, build_system_prompt
-from lemonrind.chats.persona import writing_style
-from lemonrind.config import PersonaSettings, Settings
-from lemonrind.modules import build_registry
-from lemonrind.storage import Database
-from lemonrind.terminal.chatloop import ChatLoop
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.chats import ChatRepository, Conversation, build_system_prompt
+from citraia.chats.persona import writing_style
+from citraia.config import PersonaSettings, Settings
+from citraia.modules import build_registry
+from citraia.storage import Database
+from citraia.terminal.chatloop import ChatLoop
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.test_chatloop import FakeClient, ScriptedConsole
 from tests.test_scheduler import FakeLemonade, a_job, make_repo, make_runner, reply
 from tests.test_webui import FakeLemonade as WebLemonade
@@ -126,8 +126,8 @@ class Quiet:
         self.requests: list[list[dict]] = []
 
     async def stream_chat(self, messages, model, **kwargs):
-        from lemonrind.lemonade import Finished, TextDelta
-        from lemonrind.lemonade.events import RequestStats
+        from citraia.lemonade import Finished, TextDelta
+        from citraia.lemonade.events import RequestStats
 
         self.requests.append([dict(m) for m in messages])
         yield TextDelta("ok")

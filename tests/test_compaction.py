@@ -8,24 +8,24 @@ from datetime import UTC, datetime
 
 import pytest
 
-from lemonrind.chats import (
+from citraia.chats import (
     ChatRepository,
     CompactionFinished,
     CompactionStarted,
     Conversation,
     StoredMessage,
 )
-from lemonrind.chats.compaction import (
+from citraia.chats.compaction import (
     SUMMARY_HEADER,
     SYSTEM_PROMPT,
     TOOL_RESULT_CHARS,
     build_transcript,
     split_for_compaction,
 )
-from lemonrind.lemonade import ChatEvent, Finished, TextDelta, ToolCall
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.storage import Database
+from citraia.lemonade import ChatEvent, Finished, TextDelta, ToolCall
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.events import RequestStats
+from citraia.storage import Database
 
 NOW = datetime(2026, 10, 2, tzinfo=UTC)
 
@@ -246,8 +246,8 @@ async def test_summarising_does_not_reorder_the_chat_list():
 
 
 async def test_the_web_page_marks_where_a_chat_was_summarised(user, tmp_path):
-    from lemonrind.webui.context import set_context
-    from lemonrind.webui.page import register_pages
+    from citraia.webui.context import set_context
+    from citraia.webui.page import register_pages
     from tests.test_webui import FakeLemonade, make_context
 
     context = make_context(tmp_path, FakeLemonade())

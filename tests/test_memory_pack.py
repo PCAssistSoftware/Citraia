@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from lemonrind.modules.memory.pack import FORMAT, PackError, read_pack, write_pack
+from citraia.modules.memory.pack import FORMAT, PackError, read_pack, write_pack
 from tests.test_memory import FakeMemoryClient, make_module
 
 
@@ -81,8 +81,8 @@ async def test_without_an_embedding_model_facts_are_still_imported_and_embedded_
     ("text", "message"),
     [
         ("not json", "not valid JSON"),
-        ('{"memories": []}', "not a Lemon Rind memory pack"),
-        ("[1, 2]", "not a Lemon Rind memory pack"),
+        ('{"memories": []}', "not a Citraia memory pack"),
+        ("[1, 2]", "not a Citraia memory pack"),
         (json.dumps({"format": FORMAT, "version": 99, "memories": []}), "newer version"),
         (json.dumps({"format": FORMAT, "version": 1}), "no list of memories"),
     ],
@@ -109,3 +109,13 @@ def test_dates_written_by_the_dotnet_editions_are_read():
 
     assert first.created == datetime(2026, 10, 1, 12, 0, 0, 123456, tzinfo=UTC)
     assert second.created is None and not second.pinned
+
+
+def test_a_pack_from_before_the_rename_is_still_read_and_new_ones_carry_the_new_name():
+    old = {
+        "format": "lemon-rind-memory-pack",
+        "version": 1,
+        "memories": [{"text": "The user lives in Norwich.", "pinned": False}],
+    }
+    assert [entry.text for entry in read_pack(json.dumps(old))] == ["The user lives in Norwich."]
+    assert FORMAT == "citraia-memory-pack"

@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from lemonrind import config
-from lemonrind.config import (
+from citraia import config
+from citraia.config import (
     DATA_DIR_ENV,
     LOCATION_FILE_NAME,
+    OLD_DATA_DIR_ENV,
     BackupSettings,
     LemonadeSettings,
     Settings,
@@ -79,7 +80,12 @@ def test_data_dir_precedence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     assert resolve_data_dir(source_checkout=checkout) == (tmp_path / "from-env").resolve()
 
     monkeypatch.delenv(DATA_DIR_ENV)
+    monkeypatch.delenv(OLD_DATA_DIR_ENV, raising=False)
     assert resolve_data_dir(source_checkout=checkout) == (checkout / "data").resolve()
+    # The per-user folder is pointed at a scratch place, so a real one is never looked at (or renamed).
+    for variable in ("LOCALAPPDATA", "XDG_DATA_HOME"):
+        monkeypatch.setenv(variable, str(tmp_path / "per-user"))
+    monkeypatch.setattr(config.Path, "home", lambda: tmp_path / "home")
     assert resolve_data_dir(source_checkout=None) == user_data_dir().resolve()
 
 
@@ -175,14 +181,14 @@ def test_an_installed_copy_uses_a_fixed_per_user_folder_wherever_it_is_started_f
     monkeypatch.chdir(second)
     there = resolve_data_dir(source_checkout=None)
 
-    assert here == there == (tmp_path / "home" / ".local" / "share" / "lemonrind").resolve()
+    assert here == there == (tmp_path / "home" / ".local" / "share" / "citraia").resolve()
 
 
 @pytest.mark.parametrize(
     ("platform", "variable", "expected"),
     [
-        ("win32", "LOCALAPPDATA", ("custom", "LemonRind")),
-        ("linux", "XDG_DATA_HOME", ("custom", "lemonrind")),
+        ("win32", "LOCALAPPDATA", ("custom", "Citraia")),
+        ("linux", "XDG_DATA_HOME", ("custom", "citraia")),
     ],
 )
 def test_the_per_user_folder_follows_the_systems_own_setting(
@@ -206,8 +212,73 @@ def test_the_per_user_folder_has_sensible_defaults_without_those_settings(
         monkeypatch.delenv(variable, raising=False)
 
     monkeypatch.setattr(config.sys, "platform", "win32")
-    assert user_data_dir() == home / "AppData" / "Local" / "LemonRind"
+    assert user_data_dir() == home / "AppData" / "Local" / "Citraia"
     monkeypatch.setattr(config.sys, "platform", "darwin")
-    assert user_data_dir() == home / "Library" / "Application Support" / "LemonRind"
+    assert user_data_dir() == home / "Library" / "Application Support" / "Citraia"
     monkeypatch.setattr(config.sys, "platform", "linux")
-    assert user_data_dir() == home / ".local" / "share" / "lemonrind"
+    assert user_data_dir() == home / ".local" / "share" / "citraia"
+
+
+# The app was called Lemon Rind before 0.3.0: existing setups must carry on under the new name.
+
+
+def test_an_old_database_is_renamed_with_its_side_files(tmp_path: Path):
+    for name in ("lemonrind.db", "lemonrind.db-wal", "lemonrind.db-shm"):
+        (tmp_path / name).write_text(name, encoding="utf-8")
+
+    path = config.database_path(tmp_path)
+
+    assert path == tmp_path / "citraia.db"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "citraia.db",
+        "citraia.db-shm",
+        "citraia.db-wal",
+    ]
+    assert (tmp_path / "citraia.db-wal").read_text(encoding="utf-8") == "lemonrind.db-wal"
+
+
+def test_a_new_database_wins_and_an_old_one_beside_it_is_left_alone(tmp_path: Path):
+    (tmp_path / "citraia.db").write_text("new", encoding="utf-8")
+    (tmp_path / "lemonrind.db").write_text("old", encoding="utf-8")
+
+    assert config.database_path(tmp_path) == tmp_path / "citraia.db"
+    assert (tmp_path / "lemonrind.db").read_text(encoding="utf-8") == "old"
+
+
+def test_an_old_database_that_cannot_be_renamed_keeps_being_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    (tmp_path / "lemonrind.db").write_text("old", encoding="utf-8")
+    (tmp_path / "lemonrind.db-wal").write_text("wal", encoding="utf-8")
+
+    def refuse(self: Path, target: Path) -> Path:
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(config.Path, "rename", refuse)
+    assert config.database_path(tmp_path) == tmp_path / "lemonrind.db"
+    assert (tmp_path / "lemonrind.db-wal").exists()  # never split from its database
+
+
+def test_an_installed_copy_takes_over_the_old_per_user_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(config.sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    (tmp_path / "LemonRind").mkdir()
+    (tmp_path / "LemonRind" / "settings.json").write_text("{}", encoding="utf-8")
+
+    folder = default_data_dir(source_checkout=None)
+
+    assert folder == (tmp_path / "Citraia").resolve()
+    assert (folder / "settings.json").is_file()
+    assert not (tmp_path / "LemonRind").exists()
+
+
+def test_the_old_data_folder_variable_is_still_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.delenv(DATA_DIR_ENV, raising=False)
+    monkeypatch.setenv(OLD_DATA_DIR_ENV, str(tmp_path / "old-env"))
+    assert resolve_data_dir(source_checkout=tmp_path) == (tmp_path / "old-env").resolve()
+    monkeypatch.setenv(DATA_DIR_ENV, str(tmp_path / "new-env"))
+    assert resolve_data_dir(source_checkout=tmp_path) == (tmp_path / "new-env").resolve()

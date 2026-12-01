@@ -1,6 +1,6 @@
 # Gallery
 
-A tour of Lemon Rind in pictures. Everything shown is made-up demo data: the chats, memories, knowledge base and jobs are invented, and the model is whatever the author's Lemonade Server had loaded.
+A tour of Citraia in pictures. Everything shown is made-up demo data: the chats, memories, knowledge base and jobs are invented, and the model is whatever the author's Lemonade Server had loaded.
 
 The main screen is shown in both themes. Everything else is shown in light mode, because the dark theme only changes colours.
 
@@ -101,4 +101,4 @@ The job form: a Daily, Weekly or Monthly picker (or a cron line), and a preview 
 
 ## The terminal chat
 
-The terminal chat (`lemonrind`, or `bash lemonrind.sh chat`) shares the same chats and settings. It is text, so it has no pictures here; its commands are listed in the [README](../README.md#the-terminal-chat).
+The terminal chat (`citraia`, or `bash citraia.sh chat`) shares the same chats and settings. It is text, so it has no pictures here; its commands are listed in the [README](../README.md#the-terminal-chat).

@@ -12,7 +12,7 @@ from aiohttp import web as aioweb
 from aiohttp.test_utils import TestServer
 from nicegui.testing import User
 
-from lemonrind.lemonade.logstream import (
+from citraia.lemonade.logstream import (
     LogEntry,
     filter_entries,
     parse_message,
@@ -20,9 +20,9 @@ from lemonrind.lemonade.logstream import (
     stream_logs,
     websocket_url,
 )
-from lemonrind.webui import inspectors
-from lemonrind.webui.context import AppContext
-from lemonrind.webui.inspectors import SHOWN_LINES, render_log_html
+from citraia.webui import inspectors
+from citraia.webui.context import AppContext
+from citraia.webui.inspectors import SHOWN_LINES, render_log_html
 from tests.test_model_ui import box
 from tests.test_settings_sections import settle
 
@@ -244,7 +244,7 @@ async def test_the_logs_screen_says_when_lemonade_reports_no_log_port(user: User
 async def test_the_logs_screen_shows_the_streamed_lines_and_filters_them(
     user: User, web: AppContext, monkeypatch: pytest.MonkeyPatch
 ):
-    from lemonrind.lemonade.models import Health, LoadedModel
+    from citraia.lemonade.models import Health, LoadedModel
 
     async def health_with_port() -> Health:
         return Health(
@@ -282,7 +282,7 @@ async def test_the_logs_screen_shows_the_streamed_lines_and_filters_them(
 async def test_a_dropped_connection_is_reported_on_the_screen_not_raised(
     user: User, web: AppContext, monkeypatch: pytest.MonkeyPatch
 ):
-    from lemonrind.lemonade.models import Health
+    from citraia.lemonade.models import Health
 
     async def health_with_port() -> Health:
         return Health(status="ok", websocket_port=9000)

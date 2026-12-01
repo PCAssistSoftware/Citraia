@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from lemonrind.chats import ChatRepository, Conversation
-from lemonrind.config import Settings
-from lemonrind.lemonade import Finished, TextDelta, ToolCall, ToolCallsRequested
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.modules import FileSystemModule, ModuleRegistry, ToolError
-from lemonrind.storage import Database
+from citraia.chats import ChatRepository, Conversation
+from citraia.config import Settings
+from citraia.lemonade import Finished, TextDelta, ToolCall, ToolCallsRequested
+from citraia.lemonade.events import RequestStats
+from citraia.modules import FileSystemModule, ModuleRegistry, ToolError
+from citraia.storage import Database
 
 
 @pytest.fixture
@@ -168,7 +168,7 @@ def test_the_permission_question_describes_the_write_readably(
 
 
 def test_tools_without_a_preview_show_their_arguments_laid_out():
-    from lemonrind.modules import tool_from_function
+    from citraia.modules import tool_from_function
 
     def ping(host: str) -> str:
         """Ping."""

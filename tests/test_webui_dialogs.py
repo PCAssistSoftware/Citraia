@@ -10,9 +10,9 @@ import pytest
 from nicegui import Client, ui
 from nicegui.testing import User
 
-from lemonrind.modules import SchedulerModule
-from lemonrind.webui.context import AppContext
-from lemonrind.webui.dialogs import discard
+from citraia.modules import SchedulerModule
+from citraia.webui.context import AppContext
+from citraia.webui.dialogs import discard
 from tests.conftest import elements, must, open_section
 from tests.test_settings_sections import settle
 from tests.test_webui import send

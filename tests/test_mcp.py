@@ -23,10 +23,10 @@ from mcp.types import (
     TextResourceContents,
 )
 
-from lemonrind.config import Settings
-from lemonrind.lemonade import ToolCall
-from lemonrind.modules import ModuleRegistry, Tool
-from lemonrind.modules.mcp import (
+from citraia.config import Settings
+from citraia.lemonade import ToolCall
+from citraia.modules import ModuleRegistry, Tool
+from citraia.modules.mcp import (
     DuplicateServerError,
     McpModule,
     McpServerRepository,
@@ -36,9 +36,9 @@ from lemonrind.modules.mcp import (
     lemonade_gateway,
     parse_servers,
 )
-from lemonrind.modules.mcp.connection import McpConnection, describe_error, result_to_tool_result
-from lemonrind.modules.mcp.module import slugify, tool_name
-from lemonrind.storage import Database
+from citraia.modules.mcp.connection import McpConnection, describe_error, result_to_tool_result
+from citraia.modules.mcp.module import slugify, tool_name
+from citraia.storage import Database
 
 DEMO_SERVER = Path(__file__).parent / "mcp_demo_server.py"
 
@@ -465,7 +465,7 @@ async def test_tools_without_a_validation_model_get_the_arguments_dictionary_unt
 
 
 def test_servers_get_the_network_settings_and_node_default_but_not_your_other_secrets():
-    from lemonrind.modules.mcp.connection import server_environment
+    from citraia.modules.mcp.connection import server_environment
 
     parent = {
         "HTTPS_PROXY": "http://proxy:3128",
@@ -488,7 +488,7 @@ def test_servers_get_the_network_settings_and_node_default_but_not_your_other_se
 
 
 def test_configured_and_inherited_values_win_over_the_node_default():
-    from lemonrind.modules.mcp.connection import server_environment
+    from citraia.modules.mcp.connection import server_environment
 
     assert server_environment({"NODE_USE_SYSTEM_CA": "0"}, {})["NODE_USE_SYSTEM_CA"] == "0"
     assert server_environment({}, {"NODE_USE_SYSTEM_CA": "0"})["NODE_USE_SYSTEM_CA"] == "0"

@@ -1,8 +1,8 @@
 """The chat list's grouping rule, tested without any widgets."""
 
-from lemonrind.chats import ChatRepository
-from lemonrind.storage import Database
-from lemonrind.webui.sidebar import group_by_folder
+from citraia.chats import ChatRepository
+from citraia.storage import Database
+from citraia.webui.sidebar import group_by_folder
 
 
 def make_repo() -> ChatRepository:

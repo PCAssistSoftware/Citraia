@@ -7,16 +7,16 @@ from typing import Any
 from nicegui import ui
 from nicegui.testing import User
 
-from lemonrind.chats import ToolStarted
-from lemonrind.lemonade import ReasoningDelta, TextDelta, ToolCall
-from lemonrind.webui.avatar import (
+from citraia.chats import ToolStarted
+from citraia.lemonade import ReasoningDelta, TextDelta, ToolCall
+from citraia.webui.avatar import (
     LISTEN_SECONDS,
     MOOD_SECONDS,
     SLEEP_AFTER_SECONDS,
     TALK_AFTER_SECONDS,
     AvatarBrain,
 )
-from lemonrind.webui.context import AppContext
+from citraia.webui.context import AppContext
 from tests.test_settings_sections import box, open_section, save, saved_settings
 
 

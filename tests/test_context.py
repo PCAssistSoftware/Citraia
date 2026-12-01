@@ -10,14 +10,14 @@ from pathlib import Path
 from nicegui import ui
 from nicegui.testing import User
 
-from lemonrind.chats import ChatRepository, ContextUsed, Conversation
-from lemonrind.config import Settings
-from lemonrind.lemonade import ChatEvent, Finished, TextDelta
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.modules import Module, ModuleRegistry, Tool, build_registry
-from lemonrind.modules.memory import MemoryModule
-from lemonrind.storage import Database
-from lemonrind.webui.context import AppContext
+from citraia.chats import ChatRepository, ContextUsed, Conversation
+from citraia.config import Settings
+from citraia.lemonade import ChatEvent, Finished, TextDelta
+from citraia.lemonade.events import RequestStats
+from citraia.modules import Module, ModuleRegistry, Tool, build_registry
+from citraia.modules.memory import MemoryModule
+from citraia.storage import Database
+from citraia.webui.context import AppContext
 from tests.conftest import NO_CHAT, open_section
 from tests.test_memory import FakeMemoryClient
 from tests.test_webui import (
@@ -252,8 +252,8 @@ async def test_memory_flows_from_one_chat_into_the_next():
 
 
 async def test_the_memories_screen_lists_pinned_and_other_facts(user: User, tmp_path: Path):
-    from lemonrind.webui.context import set_context
-    from lemonrind.webui.page import register_pages
+    from citraia.webui.context import set_context
+    from citraia.webui.page import register_pages
 
     lemonade = FakeLemonade()
     context: AppContext = make_context(tmp_path, lemonade)

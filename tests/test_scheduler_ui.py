@@ -7,13 +7,13 @@ from pathlib import Path
 
 from nicegui.testing import User
 
-from lemonrind.chats import ChatRepository
-from lemonrind.config import Settings
-from lemonrind.modules import SchedulerModule, build_registry
-from lemonrind.storage import Database
-from lemonrind.terminal.chatloop import ChatLoop
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.chats import ChatRepository
+from citraia.config import Settings
+from citraia.modules import SchedulerModule, build_registry
+from citraia.storage import Database
+from citraia.terminal.chatloop import ChatLoop
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.conftest import elements, open_section
 from tests.test_chatloop import ScriptedConsole
 from tests.test_scheduler import FakeLemonade, reply
@@ -319,7 +319,7 @@ async def test_the_job_forms_buttons_are_outside_the_part_that_scrolls(user: Use
 
 
 def test_a_jobs_model_is_kept_in_the_list_even_when_lemonade_no_longer_has_it():
-    from lemonrind.webui.scheduler_dialog import model_choices
+    from citraia.webui.scheduler_dialog import model_choices
 
     listed = model_choices(["Qwen3-8B-GGUF"], "Qwen3-8B-GGUF")
     assert list(listed) == ["", "Qwen3-8B-GGUF"]  # still listed: nothing added

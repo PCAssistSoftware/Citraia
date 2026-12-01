@@ -11,12 +11,12 @@ import pytest
 from nicegui import ui
 from nicegui.testing import User
 
-from lemonrind import config
-from lemonrind.modules import MemoryModule
-from lemonrind.modules.base import ChatContext
-from lemonrind.webui.context import AppContext
-from lemonrind.webui.inspectors import filter_problems, read_tail
-from lemonrind.webui.settings_sections import (
+from citraia import config
+from citraia.modules import MemoryModule
+from citraia.modules.base import ChatContext
+from citraia.webui.context import AppContext
+from citraia.webui.inspectors import filter_problems, read_tail
+from citraia.webui.settings_sections import (
     folder_size,
     human_size,
     storage_breakdown,
@@ -241,7 +241,7 @@ async def test_the_backup_section_saves_its_settings_and_backs_up_on_request(
             break
         await asyncio.sleep(0.1)
     await settle()
-    (made,) = zips.glob("lemonrind_backup_*.zip")
+    (made,) = zips.glob("citraia_backup_*.zip")
     assert user.notify.contains("Backed up")
     await user.should_see("Last backup:")
     assert "never" not in box(user, "backup-status").text  # type: ignore[attr-defined]
@@ -390,21 +390,21 @@ def test_the_end_of_a_log_file_is_read_without_loading_all_of_it(tmp_path: Path)
 def test_only_warnings_and_errors_and_their_tracebacks_are_kept_by_the_filter():
     log = "\n".join(
         [
-            "2026-10-03 10:00:00,000 INFO lemonrind.a: started",
-            "2026-10-03 10:00:01,000 WARNING lemonrind.b: careful",
-            "2026-10-03 10:00:02,000 INFO lemonrind.a: fine",
-            "2026-10-03 10:00:03,000 ERROR lemonrind.c: broke",
+            "2026-10-03 10:00:00,000 INFO citraia.a: started",
+            "2026-10-03 10:00:01,000 WARNING citraia.b: careful",
+            "2026-10-03 10:00:02,000 INFO citraia.a: fine",
+            "2026-10-03 10:00:03,000 ERROR citraia.c: broke",
             "Traceback (most recent call last):",
             "ValueError: boom",
-            "2026-10-03 10:00:04,000 INFO lemonrind.a: recovered",
+            "2026-10-03 10:00:04,000 INFO citraia.a: recovered",
         ]
     )
 
     kept = filter_problems(log).splitlines()
 
     assert kept == [
-        "2026-10-03 10:00:01,000 WARNING lemonrind.b: careful",
-        "2026-10-03 10:00:03,000 ERROR lemonrind.c: broke",
+        "2026-10-03 10:00:01,000 WARNING citraia.b: careful",
+        "2026-10-03 10:00:03,000 ERROR citraia.c: broke",
         "Traceback (most recent call last):",
         "ValueError: boom",
     ]
@@ -441,9 +441,9 @@ async def test_view_logs_shows_the_end_of_the_log_and_can_hide_the_chatter(
 ):
     logs = tmp_path / "logs"
     logs.mkdir()
-    (logs / "lemonrind.log").write_text(
-        "2026-10-03 10:00:00,000 INFO lemonrind.a: routine start-up line\n"
-        "2026-10-03 10:00:01,000 WARNING lemonrind.b: the memory lookup failed\n",
+    (logs / "citraia.log").write_text(
+        "2026-10-03 10:00:00,000 INFO citraia.a: routine start-up line\n"
+        "2026-10-03 10:00:01,000 WARNING citraia.b: the memory lookup failed\n",
         encoding="utf-8",
     )
     await user.open("/")
@@ -472,9 +472,9 @@ async def test_the_apps_own_log_can_be_cleared_after_asking(
 ):
     logs = tmp_path / "logs"
     logs.mkdir()
-    log_file = logs / "lemonrind.log"
+    log_file = logs / "citraia.log"
     log_file.write_text(
-        "2026-10-03 10:00:00,000 WARNING lemonrind.b: the memory lookup failed\n", encoding="utf-8"
+        "2026-10-03 10:00:00,000 WARNING citraia.b: the memory lookup failed\n", encoding="utf-8"
     )
     await user.open("/")
     user.find(marker="view-logs").click()
@@ -492,11 +492,11 @@ async def test_the_apps_own_log_can_be_cleared_after_asking(
 
 
 def test_the_storage_rows_add_up_to_the_total_and_explain_every_file(tmp_path: Path):
-    (tmp_path / "lemonrind.db").write_bytes(b"d" * 4000)
-    (tmp_path / "lemonrind.db-wal").write_bytes(
+    (tmp_path / "citraia.db").write_bytes(b"d" * 4000)
+    (tmp_path / "citraia.db-wal").write_bytes(
         b"w" * 220_000
     )  # the database's side files count as the database
-    (tmp_path / "lemonrind.db-shm").write_bytes(b"s" * 32_000)
+    (tmp_path / "citraia.db-shm").write_bytes(b"s" * 32_000)
     (tmp_path / "settings.json").write_bytes(b"x" * 1900)
     (tmp_path / "session_secret").write_bytes(b"k" * 64)
     for folder, size in (("knowledge", 5000), ("images", 700), ("attachments", 300), ("logs", 73)):
@@ -517,7 +517,7 @@ def test_the_storage_rows_add_up_to_the_total_and_explain_every_file(tmp_path: P
 
 
 def test_with_nothing_unexplained_there_is_no_other_row(tmp_path: Path):
-    (tmp_path / "lemonrind.db").write_bytes(b"d" * 10)
+    (tmp_path / "citraia.db").write_bytes(b"d" * 10)
 
     rows, total = storage_breakdown(tmp_path)
 
@@ -545,6 +545,6 @@ async def test_the_longest_tool_result_piece_is_set_in_modules_and_applies_at_on
 
 
 def test_the_default_piece_size_is_forty_thousand_characters():
-    from lemonrind.modules.registry import DEFAULT_MAX_OUTPUT_CHARS
+    from citraia.modules.registry import DEFAULT_MAX_OUTPUT_CHARS
 
     assert config.Settings().modules.max_tool_output_chars == 40_000 == DEFAULT_MAX_OUTPUT_CHARS

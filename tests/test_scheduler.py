@@ -10,14 +10,14 @@ from typing import Any
 import pytest
 from apscheduler.events import EVENT_JOB_MISSED, JobEvent
 
-from lemonrind.chats import ChatRepository
-from lemonrind.config import Settings
-from lemonrind.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.lemonade.models import Health, LoadedModel, ModelInfo, SystemStats
-from lemonrind.modules import Module, ModuleRegistry, Tool
-from lemonrind.modules.scheduler import (
+from citraia.chats import ChatRepository
+from citraia.config import Settings
+from citraia.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.events import RequestStats
+from citraia.lemonade.models import Health, LoadedModel, ModelInfo, SystemStats
+from citraia.modules import Module, ModuleRegistry, Tool
+from citraia.modules.scheduler import (
     CronError,
     DuplicateJobError,
     JobOutcome,
@@ -25,14 +25,14 @@ from lemonrind.modules.scheduler import (
     SchedulerModule,
     SchedulerRepository,
 )
-from lemonrind.modules.scheduler.cron import (
+from citraia.modules.scheduler.cron import (
     _weekday_names,
     format_local,
     next_run,
     normalise,
     upcoming,
 )
-from lemonrind.storage import Database
+from citraia.storage import Database
 
 NOW = datetime(2026, 10, 2, 12, 0, tzinfo=UTC)
 
@@ -895,7 +895,7 @@ async def test_reaching_the_round_limit_adds_a_warning_to_the_chat():
 
 
 def test_picker_choices_become_cron_expressions():
-    from lemonrind.modules.scheduler.cron import SimpleSchedule, simple_expression
+    from citraia.modules.scheduler.cron import SimpleSchedule, simple_expression
 
     assert simple_expression(SimpleSchedule("daily", 9, 0)) == "0 9 * * *"
     assert simple_expression(SimpleSchedule("weekly", 19, 30, weekday=5)) == "30 19 * * 5"
@@ -905,7 +905,7 @@ def test_picker_choices_become_cron_expressions():
 
 
 def test_every_picker_choice_is_a_valid_expression_that_reads_back_the_same():
-    from lemonrind.modules.scheduler.cron import (
+    from citraia.modules.scheduler.cron import (
         SimpleSchedule,
         normalise,
         read_simple,
@@ -941,13 +941,13 @@ def test_every_picker_choice_is_a_valid_expression_that_reads_back_the_same():
     ],
 )
 def test_expressions_the_picker_cannot_express_stay_custom(expression: str):
-    from lemonrind.modules.scheduler.cron import read_simple
+    from citraia.modules.scheduler.cron import read_simple
 
     assert read_simple(expression) is None
 
 
 def test_sunday_can_be_written_as_zero_or_seven():
-    from lemonrind.modules.scheduler.cron import SimpleSchedule, read_simple
+    from citraia.modules.scheduler.cron import SimpleSchedule, read_simple
 
     assert read_simple("0 9 * * 7") == SimpleSchedule("weekly", 9, 0, weekday=0)
     assert read_simple("0 9 * * 0") == SimpleSchedule("weekly", 9, 0, weekday=0)

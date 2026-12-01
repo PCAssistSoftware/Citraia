@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from lemonrind.config import Settings
-from lemonrind.lemonade import ToolCall
-from lemonrind.modules import CoderModule, FileSystemModule, ModuleRegistry
+from citraia.config import Settings
+from citraia.lemonade import ToolCall
+from citraia.modules import CoderModule, FileSystemModule, ModuleRegistry
 
 
 @pytest.fixture

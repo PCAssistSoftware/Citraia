@@ -8,17 +8,17 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from lemonrind.chats import STEERING_PREFIX, ChatRepository, Conversation, SteeringApplied
-from lemonrind.lemonade import (
+from citraia.chats import STEERING_PREFIX, ChatRepository, Conversation, SteeringApplied
+from citraia.lemonade import (
     ChatEvent,
     Finished,
     TextDelta,
     ToolCall,
     ToolCallsRequested,
 )
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.modules import ToolResult
-from lemonrind.storage import Database
+from citraia.lemonade.events import RequestStats
+from citraia.modules import ToolResult
+from citraia.storage import Database
 
 
 class RoundsStreamer:

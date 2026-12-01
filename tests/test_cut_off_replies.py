@@ -9,12 +9,12 @@ from pathlib import Path
 
 from nicegui.testing import User
 
-from lemonrind.chats import CONTINUE_PROMPT
-from lemonrind.config import SchedulerSettings
-from lemonrind.lemonade import ChatEvent, Finished, TextDelta
-from lemonrind.lemonade.events import RequestStats
-from lemonrind.webui.context import set_context
-from lemonrind.webui.page import register_pages
+from citraia.chats import CONTINUE_PROMPT
+from citraia.config import SchedulerSettings
+from citraia.lemonade import ChatEvent, Finished, TextDelta
+from citraia.lemonade.events import RequestStats
+from citraia.webui.context import set_context
+from citraia.webui.page import register_pages
 from tests.conftest import elements
 from tests.test_scheduler import FakeLemonade as SchedulerLemonade
 from tests.test_scheduler import a_job, make_repo, make_runner, reply, run_messages
@@ -238,7 +238,7 @@ async def test_the_continue_button_asks_the_model_to_carry_on_and_then_goes_away
 
 
 def test_the_default_longest_chat_reply_leaves_room_for_thinking_too():
-    from lemonrind.config import AssistantSettings
+    from citraia.config import AssistantSettings
 
     assert AssistantSettings().max_reply_tokens == 32768
 

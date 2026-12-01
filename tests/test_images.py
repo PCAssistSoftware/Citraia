@@ -11,13 +11,13 @@ import pytest
 from nicegui import app
 from nicegui.testing import User
 
-from lemonrind.config import LemonadeSettings, Settings
-from lemonrind.lemonade import LemonadeClient, ToolCall
-from lemonrind.lemonade.client import LemonadeError
-from lemonrind.lemonade.models import ModelInfo
-from lemonrind.lemonade.selection import pick_image_model
-from lemonrind.modules import ImagesModule, ModuleRegistry
-from lemonrind.modules.images import clamp_size
+from citraia.config import LemonadeSettings, Settings
+from citraia.lemonade import LemonadeClient, ToolCall
+from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.models import ModelInfo
+from citraia.lemonade.selection import pick_image_model
+from citraia.modules import ImagesModule, ModuleRegistry
+from citraia.modules.images import clamp_size
 from tests.test_webui import FakeLemonade, make_context
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"fake image bytes"
@@ -245,9 +245,9 @@ async def test_the_images_folder_is_created_at_start_up(tmp_path: Path):
 async def test_the_web_app_serves_generated_pictures_where_the_chat_links_to_them(
     user: User, tmp_path: Path
 ):
-    from lemonrind.webui.app import serve_images
-    from lemonrind.webui.context import set_context
-    from lemonrind.webui.page import register_pages
+    from citraia.webui.app import serve_images
+    from citraia.webui.context import set_context
+    from citraia.webui.page import register_pages
 
     context = make_context(tmp_path, FakeLemonade())
     module = next(m for m in context.modules.modules if isinstance(m, ImagesModule))  # type: ignore[union-attr]
