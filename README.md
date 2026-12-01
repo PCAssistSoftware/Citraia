@@ -2,7 +2,7 @@
 
 ### When life gives you Lemonade, put it to work.
 
-A local, living AI agent for Lemonade Server - all the zest, none of the cloud.
+#### A local, living AI agent for Lemonade Server - all the zest, none of the cloud.
 
 A local AI assistant for [Lemonade Server](https://lemonade-server.ai/), written in Python. Everything runs on your own machine, including the model: your chats, memories and documents
 never leave it. Use it in your browser, or in a terminal.
