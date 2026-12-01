@@ -12,12 +12,12 @@
   URL options
     ?debug=0          hide the debug panel (press D to toggle)
     ?bg=transparent   no background (set the host WebView background to transparent too)
-    ?style=points     point-cloud look instead of wireframe ("wire")
+    ?style=wire       wireframe look ("solid" is the default and fades to wireframe while asleep; "points" = point cloud)
     ?hue=190          base colour hue (0-360)   ?glow=1   glow strength (0-2)
     ?label=0          hide the state label under the ring
     ?cat=genie        which cat to show: classic (default), genie, jess, sid  (#genie also works)
     ?cps=15           text reading pace (characters per second)
-    ?zoom=1.1         draw the cat and its ring larger in the same box (0.5-1.6; 1.1 fits with ?label=0)
+    ?zoom=1.1         draw the figure and its ring larger in the same box (0.5-1.6)
 
   JavaScript API (window.Avatar)
     Avatar.setState('idle'|'listening'|'thinking'|'speaking'|'sleep')
@@ -40,7 +40,7 @@
                   standard SAPI / System.Speech (VisemeReached) / Azure Speech viseme IDs 0-21
     Avatar.setLevel(0..1)            audio level - send ~30-60x/sec while listening/speaking
     Avatar.blink()  Avatar.twitch('left'|'right'|'both')  Avatar.lookAt(x, y, seconds)  (x,y in -1..1)
-    Avatar.setHue(h)  Avatar.setStyle('wire'|'points')  Avatar.setGlow(g)  Avatar.showDebug(bool)
+    Avatar.setHue(h)  Avatar.setStyle('solid'|'wire'|'points')  Avatar.setGlow(g)  Avatar.showDebug(bool)
 
   Message bridge (same commands as JSON - works with WebView2 PostWebMessageAsJson / iframe postMessage)
     {"type":"state","value":"listening"}   {"type":"level","value":0.42}   {"type":"mood","value":"happy"}
@@ -161,7 +161,7 @@ const num = (k, d) => { const v = parseFloat(qs.get(k)); return Number.isFinite(
 const cfg = {
   debug: qs.get('debug') !== '0',
   transparent: qs.get('bg') === 'transparent',
-  style: qs.get('style') === 'points' ? 'points' : 'wire',
+  style: ['points', 'wire'].includes(qs.get('style')) ? qs.get('style') : 'solid',   // solid by default
   hue: num('hue', 190),
   glow: num('glow', 1),
   label: qs.get('label') !== '0',
@@ -483,6 +483,7 @@ function update(dt, now) {
   if (state === 'speaking' && level - slowLevel > .22 && onsetCd <= 0) { nodV += rand(.6, 1.1); onsetCd = .25; }
   hist.push(level); hist.shift();
 
+  SOLID = approach(SOLID, cfg.style === 'solid' && state !== 'sleep' ? 1 : 0, 2.5, dt);
   stepQuirk(dt);
   const t = targets(now);
   S.pupil = approach(S.pupil, t.pupil, 4, dt);
@@ -553,6 +554,7 @@ function update(dt, now) {
 }
 
 /* ---------------------------------------------------------------- projection */
+let SOLID = cfg.style === 'solid' ? 1 : 0;                   // 0 = wireframe look, 1 = solid look (eased)
 let PS = 1, PSb = 1, PCX = 0, PCY = 0, LW = 1, cy_ = 1, sy_ = 0, cp_ = 1, sp_ = 0, cr_ = 1, sr_ = 0;
 function computeProjection() {
   const br = Math.sin(brPhase) * S.breAmp;
@@ -596,6 +598,7 @@ function dots(pp, closed, w) {
   octx.fill();
 }
 function drawPP(pp, a = 1, w = 1.4, closed = false, fillA = 0) {
+  if (SOLID > .001 && cfg.style !== 'points') { w *= 1 + .2 * SOLID; if (fillA > 0) fillA = lerp(fillA, Math.min(1, fillA * 2 + .03), SOLID); }
   const B = S.bright;
   if (fillA > 0) { path(pp, true); octx.globalAlpha = clamp(fillA * B); octx.fill(); }
   octx.globalAlpha = clamp(a * B);
@@ -767,6 +770,7 @@ const CATS = {
         const u = -1 + k / 12, zig = (k % 2 ? .04 : -.01);
         ruff.push([u * .88, .66 + .34 * (1 - u * u) + zig, 0]);
       }
+      if (SOLID > .01) solidFill(P3([[-.88, .66, 0], ...ruff, [.88, .66, 0], [.6, .66, 0]]), .25);
       line3(ruff, .32, 1);
       // signature pink pouty lower lip (moves with the jaw)
       const dy = S.mouth * .17;
@@ -799,6 +803,7 @@ function drawEar(side, twv) {
     if (cat.ear.notch && side === cat.ear.notch) {          // battle-scar notch
       for (const k of [6, 7]) hump[k] = lp3(hump[k], pv, .3);
     }
+    if (SOLID > .01) flatFill(P3([ib, ...hump, ob].map(f)), .28);
     line3(hump.map(f), 1, 1.6);
     if (cat.ear.flap) {                                       // the folded-over flap, rotating with the ear
       const rot = p => { const vx = (p[0] - pv[0]) * len, vy = (p[1] - pv[1]) * len, a = th * .6;
@@ -810,8 +815,9 @@ function drawEar(side, twv) {
   }
   if (round > 0) {
     const a = lp3(tip, ib, round), b = lp3(tip, ob, round), c = lp3(tip, pv, round * .25);
+    if (SOLID > .01) flatFill(P3([ib, a, lp3(a, c, .6), c, lp3(b, c, .6), b, ob].map(f)), .28);
     line3([ib, a, lp3(a, c, .6), c, lp3(b, c, .6), b, ob].map(f), 1, 1.6);
-  } else line3([ib, tip, ob].map(f), 1, 1.6);
+  } else { if (SOLID > .01) flatFill(P3([ib, tip, ob].map(f)), .28); line3([ib, tip, ob].map(f), 1, 1.6); }
   if (cat.ear.tuft) { const tp = round > 0 ? lp3(tip, pv, round * .25) : tip; for (const a of [-.25, 0, .25]) line3([tp, [tp[0] + Math.sin(a) * .07, tp[1] - Math.cos(a) * .07, tp[2]]].map(f), .7, 1); }
   const i1 = lp3(lp3(ib, ob, .22), tip, .12), i2 = lp3(lp3(ib, ob, .78), tip, .12), it = lp3(pv, tip, .8);
   line3([i1, it, i2].map(f), .45, 1.1);
@@ -963,10 +969,45 @@ function drawMesh() {
   for (const k in LM) for (const s of [1, -1]) dot3(s > 0 ? LM[k] : mx(LM[k]), 1.3, .45);
 }
 
+/* ---------------------------------------------------------------- solid style: gradient fill + fur texture */
+const P3 = pts => pts.map(q => proj(q[0], q[1], q[2] || 0));
+function flatFill(pp, a) { path(pp, true); octx.globalAlpha = clamp(a * S.bright * SOLID); octx.fill(); }
+function solidFill(pp, strength = 1) {
+  strength *= SOLID;
+  const c = proj(0, -.15, .3);
+  const g = octx.createRadialGradient(c[0] - PS * .18, c[1] - PS * .22, PS * .05, c[0], c[1], PS * 1.0);
+  const h = cfg.hue + S.hueShift, sat = cat.sat ?? 95, li = cat.light ?? 66;
+  g.addColorStop(0, `hsla(${h}, ${sat}%, ${Math.min(82, li + 8)}%, ${.5 * strength})`);
+  g.addColorStop(1, `hsla(${h}, ${sat}%, ${li - 22}%, ${.12 * strength})`);
+  path(pp, true); octx.globalAlpha = clamp(S.bright); octx.fillStyle = g; octx.fill(); octx.fillStyle = COL;
+}
+// Fur: short strokes just inside the head outline pointing outward, plus a sprinkle of faint tufts on the cheeks and forehead.
+const FUR = (() => { let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const o = [];
+  for (let i = 0; i < 90; i++) o.push([r(), r(), r(), r()]); return o; })();
+function drawFur() {
+  const H = cat.head, n = H.length;
+  for (let i = 0; i < n; i += 2) {
+    const p = H[i], q = H[(i + 1) % n], rr = FUR[i % FUR.length];
+    const tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, nx = ty / L, ny = -tx / L;   // outward normal
+    const len = .04 + .04 * rr[0], sway = .01 * Math.sin(time * 1.5 + i);
+    const a = [p[0] - nx * (.05 + .03 * rr[1]), p[1] - ny * (.05 + .03 * rr[1]), .03];
+    const b = [p[0] - nx * (.05 - len) + tx / L * (.015 * (rr[2] - .5) + sway), p[1] - ny * (.05 - len) + ty / L * (.015 * (rr[2] - .5)), .02];
+    line3([a, b], .38 * SOLID, 1);
+  }
+  for (let k = 0; k < 40; k++) {
+    const rr = FUR[k], ang = rr[0] * TAU, rad = Math.sqrt(rr[1]) * .62;
+    const x = Math.cos(ang) * rad * .95, y = -.1 + Math.sin(ang) * rad * .85;
+    if (Math.abs(x) < .5 && y > -.25 && y < .55) continue;           // keep the eye/muzzle area clean
+    const dir = Math.atan2(y + .1, x) + (rr[2] - .5) * .6, l = .025 + .02 * rr[3];
+    line3([[x, y, .2], [x + Math.cos(dir) * l, y + Math.sin(dir) * l, .2]], .2 * SOLID, .9);
+  }
+}
+
 function drawFace() {
   if (cat.collar) drawCollar();
+  if (SOLID > .01) { solidFill(P3(cat.head), 1); drawFur(); }
   line3(cat.headIn, .12, 1, true);
-  line3(cat.head, .95, 1.6, true, .035);
+  line3(cat.head, .95, 1.6, true, .035 * (1 - SOLID));
   drawMesh();
   if (cat.mark) { const mc = `hsl(${cat.mark[0]}, ${cat.mark[1]}%, ${cat.mark[2]}%)`; octx.strokeStyle = mc; octx.fillStyle = mc; }
   cat.markings();
@@ -1157,7 +1198,7 @@ const Avatar = {
   twitch: (side = 'both') => { if (side !== 'left') tw[0] = 1; if (side !== 'right') tw[1] = 1; },
   lookAt: (x = 0, y = 0, seconds = 1.2) => { lookOverride = { x: clamp(+x, -1, 1), y: clamp(+y, -1, 1), until: performance.now() + seconds * 1000 }; },
   setHue: h => { cfg.hue = +h || 0; document.documentElement.style.setProperty('--hue', cfg.hue); refreshPanel(); },
-  setStyle: s => { cfg.style = s === 'points' ? 'points' : 'wire'; refreshPanel(); },
+  setStyle: s => { cfg.style = ['points', 'solid'].includes(s) ? s : 'wire'; refreshPanel(); },
   setGlow: g => { cfg.glow = clamp(+g, 0, 2); refreshPanel(); },
   showDebug: b => { cfg.debug = !!b; panel.classList.toggle('hidden', !cfg.debug); },
 };
@@ -1225,7 +1266,7 @@ buildRow('cats', Object.keys(CATS), c => Avatar.setCat(c));
 buildRow('states', STATES, s => { stopDemo(); setState(s); });
 buildRow('moods', MOODS, m => { stopDemo(); setMood(m); });
 buildRow('sources', SOURCES, s => setSource(s));
-buildRow('styles', ['wire', 'points'], s => Avatar.setStyle(s));
+buildRow('styles', ['wire', 'solid', 'points'], s => Avatar.setStyle(s));
 $('lvl').oninput = e => { manual = +e.target.value; if (source !== 'manual') setSource('manual'); };
 $('hue').oninput = e => Avatar.setHue(e.target.value);
 $('glow').oninput = e => Avatar.setGlow(e.target.value);

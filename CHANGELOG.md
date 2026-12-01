@@ -2,6 +2,17 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.1 - 01-12-2026
+
+### Added
+
+- **Lemon avatars.** Six holographic lemons join the cats: Citron (the new default), Agent Zest, Mr Peel, Inspector Rind, Lemotron and Lemi, each with its own outfit and habits. Choose one in Settings > Interface; the cats (Genie, Jess and Sid) are still there.
+- **A solid look.** Avatars are now drawn solid, with a soft fill, and fade to a wireframe while they sleep (and back when they wake). A Look setting in Settings > Interface keeps the wireframe all the time instead.
+
+### Changed
+
+- The cats were redrawn with the same solid look and sleep fade. A setup that already chose a cat keeps it; pick Citron in Settings > Interface to switch.
+
 ## 0.3.0 - 01-12-2026
 
 ### Changed

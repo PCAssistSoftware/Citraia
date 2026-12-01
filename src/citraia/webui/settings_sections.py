@@ -34,7 +34,7 @@ from citraia.config import Settings
 from citraia.modules import AutoBackupModule, Module, ModuleRegistry
 from citraia.modules.backup import BackupError
 from citraia.modules.memory import MemoryModule
-from citraia.webui.avatar import CATS, POSITIONS
+from citraia.webui.avatar import FIGURES, POSITIONS, STYLES
 from citraia.webui.memories_dialog import build_memories
 
 Applier = Callable[[], str | None]
@@ -258,13 +258,18 @@ def build_interface(settings: Settings) -> Applier:
         "settings-avatar"
     )
     _note(
-        "An animated cat avatar that shows what the assistant is doing: listening while you type, thinking, speaking "
-        "as the reply arrives, and asleep when no model is loaded or nothing has happened for a while."
+        "An animated avatar, a lemon or a cat, that shows what the assistant is doing: listening while you type, "
+        "thinking, speaking as the reply arrives, and asleep when no model is loaded or nothing has happened for a while."
     )
     avatar_cat = (
-        ui.select(CATS, value=settings.ui.avatar_cat, label="Cat")
+        ui.select(FIGURES, value=settings.ui.avatar_cat, label="Avatar")
         .classes("w-full")
         .mark("settings-avatar-cat")
+    )
+    avatar_style = (
+        ui.select(STYLES, value=settings.ui.avatar_style, label="Look")
+        .classes("w-full")
+        .mark("settings-avatar-style")
     )
     avatar_position = (
         ui.select(POSITIONS, value=settings.ui.avatar_position, label="Where it sits")
@@ -277,6 +282,7 @@ def build_interface(settings: Settings) -> Applier:
         settings.ui.thinking_open_by_default = thinking.value
         settings.ui.avatar_enabled = avatar_on.value
         settings.ui.avatar_cat = avatar_cat.value
+        settings.ui.avatar_style = avatar_style.value
         settings.ui.avatar_position = avatar_position.value
         return None
 

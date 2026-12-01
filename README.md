@@ -15,7 +15,7 @@ It is a chat with an assistant that can *do* things. It streams its answers and 
 through MCP), remembers lasting facts about you, answers from your own documents, and runs saved jobs on a schedule. Each of those is a switchable module, and every one of them asks
 before it does anything that changes something.
 
-An animated holographic cat avatar keeps you company while it works: it listens while you type, thinks while the model works or a tool runs, speaks as the reply arrives, and dozes off when nothing is happening. Pick Genie, Jess or Sid.
+An animated holographic avatar keeps you company while it works: it listens while you type, thinks while the model works or a tool runs, speaks as the reply arrives, and dozes off when nothing is happening. Pick one of six lemons (Citron, Agent Zest, Mr Peel, Inspector Rind, Lemotron and Lemi) or one of three cats (Genie, Jess and Sid), drawn solid or as a wireframe; a solid avatar fades to a wireframe while it sleeps.
 
 ![The three cats, and the avatar listening, thinking, speaking and asleep](screenshots/avatar.png)
 
@@ -175,7 +175,7 @@ These work with `citraia-web` (the web app) and `citraia` (the terminal chat). F
 - Viewers for exactly what the model is given: the **system prompt**, the **turn context** (what would be added if you pressed Send now) and the **tools sent**. A **log viewer** shows the app's
   log and Lemonade's own server log, with level and text filters, pause and copy
 - Light and dark themes, side panels you can resize by dragging, and a layout that works on a phone
-- An animated holographic cat avatar that shows what the assistant is doing: listening while you type, thinking, speaking as the reply arrives, and asleep when no model is loaded. Choose Genie, Jess or Sid, and whether it sits at the top of the chat list or the stats panel, in Settings > Interface
+- An animated holographic avatar that shows what the assistant is doing: listening while you type, thinking, speaking as the reply arrives, and asleep when no model is loaded. Choose a lemon (Citron, the default, Agent Zest, Mr Peel, Inspector Rind, Lemotron or Lemi) or a cat (Genie, Jess or Sid), a solid or wireframe look, and whether it sits at the top of the chat list or the stats panel, in Settings > Interface
 - **Slash commands** in the message box, answered by the app itself at once (never sent to the model, so they cost nothing and work with no model loaded): `/help`, `/status`, `/models`, `/model <name>`, `/tools`, `/memories`, `/remember <fact>`, `/forget <number>` and `/new`. Typing `/` lists them; start a message with `//` to send one that really begins with a slash
 
 ### Modules

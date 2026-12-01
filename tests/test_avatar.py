@@ -138,25 +138,60 @@ def panel_of(element: ui.element) -> str:
     return ""
 
 
-async def test_the_cat_starts_at_the_top_left_and_settings_move_hide_and_change_it(
+async def test_the_avatar_starts_at_the_top_left_and_settings_move_hide_and_change_it(
     user: User, web: AppContext
 ):
     await user.open("/")
     (avatar,) = user.find(marker="avatar").elements
     assert panel_of(avatar) == "left" and avatar.visible
     frame = avatar.default_slot.children[0]
-    assert "cat=genie" in frame.props["src"]
+    # Citron, the main lemon, in the solid look (the pages' own default, so not asked for).
+    assert "holo-lemon.html" in frame.props["src"] and "cat=citron" in frame.props["src"]
+    assert "style=" not in frame.props["src"] and "zoom=1.1" in frame.props["src"]
 
     await open_section(user, "interface")
     box(user, "settings-avatar-position").value = "right"
     box(user, "settings-avatar-cat").value = "sid"
+    box(user, "settings-avatar-style").value = "wire"
     await save(user)
 
     assert panel_of(avatar) == "right"
-    assert "cat=sid" in frame.props["src"]
+    # A cat is on the other page.
+    assert "holo-cat.html" in frame.props["src"] and "cat=sid" in frame.props["src"]
+    assert "style=wire" in frame.props["src"]
     assert saved_settings(web)["ui"]["avatar_position"] == "right"
+    assert saved_settings(web)["ui"]["avatar_style"] == "wire"
+
+    await open_section(user, "interface")
+    box(user, "settings-avatar-cat").value = "zest"
+    box(user, "settings-avatar-style").value = "solid"
+    await save(user)
+    assert "holo-lemon.html" in frame.props["src"] and "cat=zest" in frame.props["src"]
+    assert "style=" not in frame.props["src"]
 
     await open_section(user, "interface")
     box(user, "settings-avatar").value = False
     await save(user)
     assert not avatar.visible
+
+
+def test_both_avatar_pages_ship_with_the_app_and_take_the_zoom_option():
+    from citraia.webui.avatar import ASSETS, CATS, FIGURES, LEMONS
+
+    assert list(FIGURES)[0] == "citron" and set(FIGURES) == set(LEMONS) | set(CATS)
+    for page in ("holo-lemon.html", "holo-cat.html"):
+        text = (ASSETS / page).read_text(encoding="utf-8")
+        assert "num('zoom', 1)" in text and "* cfg.zoom" in text
+        assert "Citraia" in text and "LemonRind" not in text
+    lemon_page = (ASSETS / "holo-lemon.html").read_text(encoding="utf-8")
+    for name in LEMONS:
+        assert (
+            f"  {name}: {{ name: '{name}'" in lemon_page
+        )  # every lemon offered is drawn by the page
+
+
+def test_an_old_settings_file_with_a_cat_still_loads_and_new_ones_default_to_citron():
+    from citraia.config import UiSettings
+
+    assert UiSettings().avatar_cat == "citron" and UiSettings().avatar_style == "solid"
+    assert UiSettings.model_validate({"avatar_cat": "genie"}).avatar_cat == "genie"

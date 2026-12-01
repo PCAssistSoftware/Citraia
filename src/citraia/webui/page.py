@@ -125,7 +125,9 @@ class ChatPage:
         self.conversation.time_awareness = True  # the model is always told the real date and time
         self.conversation.max_output_tokens = context.settings.assistant.max_reply_tokens
         ui_settings = context.settings.ui
-        self.avatar = Avatar(ui_settings.avatar_enabled, ui_settings.avatar_cat)
+        self.avatar = Avatar(
+            ui_settings.avatar_enabled, ui_settings.avatar_cat, ui_settings.avatar_style
+        )
         self.stats_panel = StatsPanel(
             modules=lambda: context.modules.modules if context.modules else (),
             on_tab_change=self._stats_tab_changed,
@@ -1258,7 +1260,11 @@ class ChatPage:
             self._open_chat_by_id(outcome.open_chat)
         if outcome.saved:
             ui_settings = self.context.settings.ui
-            self.avatar.apply(enabled=ui_settings.avatar_enabled, cat=ui_settings.avatar_cat)
+            self.avatar.apply(
+                enabled=ui_settings.avatar_enabled,
+                cat=ui_settings.avatar_cat,
+                style=ui_settings.avatar_style,
+            )
             self.avatar.move_to(self._avatar_slot())
             self.conversation.set_system_prompt(build_system_prompt(self.context.settings))
             self.conversation.max_rounds = self.context.settings.modules.max_tool_rounds
