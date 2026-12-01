@@ -28,6 +28,8 @@ The six lemons and three cats to choose from (Settings > Interface), and what th
 | The model's thinking and a tool call, opened: the arguments it sent and the result it got | A picture attached to a message, for a model that can see |
 | ![A PDF attached to a message](attachment-file.png) | ![A picture drawn by an image model](drawing.png) |
 | A document attached to a message: its text is read and sent along | A picture drawn by an image model, with Save and Copy buttons |
+| ![A follow-up message waiting while the assistant works](queued-message.png) | |
+| Typing while the assistant works: the message waits in the strip above the box (the cross takes it back) and goes to the assistant at its next step | |
 
 ## Chats, folders and search
 
