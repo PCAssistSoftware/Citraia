@@ -10,6 +10,7 @@ import pytest
 from nicegui import Client, ui
 from nicegui.testing import User
 
+from citraia import __version__
 from citraia.modules import SchedulerModule
 from citraia.webui.context import AppContext
 from citraia.webui.dialogs import discard
@@ -116,6 +117,7 @@ async def test_every_section_has_a_navigation_entry_and_the_buttons_follow_the_s
     ):  # fmt: skip
         await user.should_see(marker=f"nav-{key}")
     await user.should_see(marker="settings-save")  # the first section is a form: it has a Save
+    assert {b.text for b in elements(user, "settings-version")} == {f"Citraia {__version__}"}
 
     user.find(
         marker="nav-scheduler"

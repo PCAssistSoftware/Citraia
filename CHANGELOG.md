@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.4 - 02-12-2026
+
+### Added
+
+- **The version number is shown in Settings.** The top of the Settings dialog says which version of Citraia you are running ("Citraia 0.3.4"), which helps when checking that an update has taken effect. `citraia --version` already printed the same number.
+
 ## 0.3.3 - 02-12-2026
 
 ### Fixed

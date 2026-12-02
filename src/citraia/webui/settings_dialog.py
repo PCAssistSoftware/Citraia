@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from nicegui import ui
 from pydantic import ValidationError
 
+from citraia import __version__
 from citraia.chats import Conversation
 from citraia.config import Settings
 from citraia.modules import AutoBackupModule, McpModule, MemoryModule, Module
@@ -160,7 +161,13 @@ async def open_settings(
     with ui.dialog() as dialog, ui.card() as card:
         card.classes("w-[72rem] max-h-[92vh] h-[46rem] gap-0 no-wrap q-pa-none")
         card.style("max-width: 96vw")  # Quasar caps dialogs at 560px unless told otherwise
-        ui.label("Settings").classes("text-h6 q-px-md q-pt-sm q-pb-xs")
+        with ui.row().classes(
+            "w-full items-baseline justify-between no-wrap q-px-md q-pt-sm q-pb-xs"
+        ):
+            ui.label("Settings").classes("text-h6")
+            ui.label(f"Citraia {__version__}").classes("text-caption lr-muted").mark(
+                "settings-version"
+            )
         with (
             ui.row().classes("w-full no-wrap gap-0 flex-grow items-stretch").style("min-height: 0")
         ):

@@ -249,7 +249,7 @@ Every screen, including all fourteen Settings sections, the phone layout and the
 ## Settings and your data
 
 Almost everything is in the **Settings** dialog (the gear in the header), laid out in sections: Lemonade, Assistant, Persona, Interface, Storage, Web search, File system access, Image generation,
-Memory, Auto-backup, Modules, Knowledge bases, MCP servers and Scheduler. They are saved in `settings.json` in the data folder, which you can also edit by hand.
+Memory, Auto-backup, Modules, Knowledge bases, MCP servers and Scheduler. They are saved in `settings.json` in the data folder, which you can also edit by hand. The top of the dialog shows which version of Citraia is running (`citraia --version` prints it too).
 
 The data folder is `data/` in the project folder when you run from a checkout. An installed copy (Option 1) has no project folder, so it uses a fixed place for your user instead: `%LOCALAPPDATA%\Citraia` on Windows, `~/Library/Application Support/Citraia` on macOS and `~/.local/share/citraia` on Linux. To use another place, pass `--data-dir`, set `CITRAIA_DATA_DIR`, or choose it in Settings > Storage. The app's own log is `logs/citraia.log` inside the data folder. The other start-up options are listed under Command-line options above.
 
