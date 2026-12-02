@@ -62,6 +62,9 @@ STYLES = {"solid": "Solid (turns to a wireframe while asleep)", "wire": "Wirefra
 POSITIONS = {"left": "Top of the chat list (left)", "right": "Top of the stats panel (right)"}
 
 SLEEP_AFTER_SECONDS = 300  # nothing happening for this long: the avatar goes to sleep
+# The page is told its state again this often. A message is sent once, when the state changes, so one that a browser
+# drops (a tab in the background, a connection that wobbled) would otherwise leave the picture wrong until the next change.
+REMIND_SECONDS = 15
 LISTEN_SECONDS = 4.0  # after the last key press, back to idle
 MOOD_SECONDS = 6.0  # how long a happy or annoyed look lasts
 TALK_AFTER_SECONDS = 2.5  # the mouth keeps going this long after the reply has arrived, then stops
@@ -274,6 +277,7 @@ class Avatar:
         ui.timer(0.2, self.brain.tick)
         # The page needs a moment to load before it can take messages: then tell it where things stand.
         ui.timer(2.0, self.brain.resend, once=True)
+        ui.timer(REMIND_SECONDS, self.brain.resend)
 
     def move_to(self, container: ui.element) -> None:
         """Put the avatar at the top of the other panel. A browser reloads a moved iframe, so it is told the state again."""

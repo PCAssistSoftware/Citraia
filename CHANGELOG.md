@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.6 - 02-12-2026
+
+### Fixed
+
+- **The avatar no longer stays awake when the page missed the message to sleep.** The page was told to fall asleep once, when it happened. A browser that dropped that one message (a tab in the background for a while, on another computer over the network) kept showing an awake avatar although the app had put it to sleep. The page is now reminded of the current state every 15 seconds, so a missed message is put right within moments. And when the app stops and the page shows "Citraia has stopped", the avatar on it now goes to sleep too.
+
 ## 0.3.5 - 02-12-2026
 
 ### Added

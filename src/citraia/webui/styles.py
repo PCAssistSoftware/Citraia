@@ -255,11 +255,18 @@ window.lrScrollDown = function (force) {
         }
         return box;
     }
+    // With the app gone nothing can tell the avatar to rest, so the page does it itself.
+    function sleepAvatars() {
+        document.querySelectorAll('.lr-avatar iframe').forEach(function (frame) {
+            if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'state', value: 'sleep' }, '*');
+        });
+    }
     function check() {
         const popup = document.getElementById('popup');
         const lost = popup && popup.getAttribute('aria-hidden') === 'false';
         if (lost && !timer) {
             timer = setTimeout(function () {
+                sleepAvatars();
                 overlay().classList.add('lr-offline-on');
                 document.body.classList.add('lr-stopped');
                 document.title = '(stopped) ' + title;
