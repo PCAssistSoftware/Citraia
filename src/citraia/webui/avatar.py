@@ -80,21 +80,43 @@ def avatar_url(figure: str, style: str = "solid") -> str:
     return url + "&style=wire" if style == "wire" else url
 
 
+class IdleSince:
+    """When the app last had anything happen (a key press, a reply), as a time.
+
+    One of these is shared by every page of the running app. A page that is reloaded (the connection dropped
+    overnight, a computer woke up, a tab was refreshed) starts a brand-new avatar, and without this it would start
+    awake with a full five minutes ahead of it, however long the app had really been quiet. With it, a reloaded page
+    knows how long it has been idle, and goes straight back to sleep. The time is wall-clock time, so a computer
+    that was asleep part of the night counts that time too.
+    """
+
+    def __init__(self) -> None:
+        self.at: float | None = None
+
+
+APP_IDLE = IdleSince()  # the one the real pages share
+
+
 class AvatarBrain:
     """Decides what the avatar should be doing; ``send`` passes each message on to the page."""
 
     def __init__(
-        self, send: Callable[[dict[str, Any]], None], clock: Callable[[], float] = time.monotonic
+        self,
+        send: Callable[[dict[str, Any]], None],
+        clock: Callable[[], float] = time.time,
+        idle: IdleSince | None = None,
     ) -> None:
         self._send = send
         self._clock = clock
+        self._idle = idle if idle is not None else IdleSince()
         self.state: AvatarState = "idle"
         self.mood: Mood = "neutral"
         self.busy = False  # a reply is being worked on
         self.model_ready = (
             True  # a chat model is loaded (unknown counts as yes until a check says otherwise)
         )
-        self._last_activity = clock()
+        if self._idle.at is None:  # a brand-new app: its quiet time starts now
+            self._touch()
         self._listening_until = 0.0
         self._mood_until = 0.0
         self._stop_talk_at = 0.0
@@ -104,7 +126,7 @@ class AvatarBrain:
 
     def typing(self) -> None:
         """A key was pressed in the message box."""
-        self._last_activity = self._clock()
+        self._touch()
         if self.busy or not self.model_ready:
             return
         self._listening_until = self._clock() + LISTEN_SECONDS
@@ -113,7 +135,7 @@ class AvatarBrain:
     def turn_started(self) -> None:
         """A message was sent: think until the first words arrive."""
         self.busy = True
-        self._last_activity = self._clock()
+        self._touch()
         self._text = ""
         self._stop_talk_at = 0.0
         self._send({"type": "textStop"})
@@ -135,7 +157,7 @@ class AvatarBrain:
     def turn_finished(self, *, ok: bool) -> None:
         """The reply is complete (``ok``), or failed."""
         self.busy = False
-        self._last_activity = self._clock()
+        self._touch()
         self.flush()
         if ok:
             self._send({"type": "textEnd"})
@@ -150,7 +172,7 @@ class AvatarBrain:
     def turn_stopped(self) -> None:
         """The Stop button."""
         self.busy = False
-        self._last_activity = self._clock()
+        self._touch()
         self._text = ""
         self._send({"type": "textStop"})
         self._set_state("idle")
@@ -194,8 +216,12 @@ class AvatarBrain:
 
     # --- helpers ---------------------------------------------------------------------------------------------
 
+    def _touch(self) -> None:
+        """Something happened (a key, a reply): the quiet time starts again."""
+        self._idle.at = self._clock()
+
     def _sleepy(self) -> bool:
-        return self._clock() - self._last_activity >= SLEEP_AFTER_SECONDS
+        return self._idle.at is not None and self._clock() - self._idle.at >= SLEEP_AFTER_SECONDS
 
     def _set_state(self, state: AvatarState) -> None:
         if state != self.state:
@@ -215,7 +241,7 @@ class Avatar:
         self.enabled = enabled
         self.cat = cat if cat in FIGURES else DEFAULT_FIGURE
         self.style = style if style in STYLES else "solid"
-        self.brain = AvatarBrain(self._post)
+        self.brain = AvatarBrain(self._post, idle=APP_IDLE)
         self.root: ui.element | None = None
         self._frame: ui.element | None = None
 

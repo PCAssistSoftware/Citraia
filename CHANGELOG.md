@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.3 - 02-12-2026
+
+### Fixed
+
+- **The avatar now goes to sleep after a long absence, even if the page was reloaded.** The avatar falls asleep after five minutes with nothing happening, but that countdown belonged to each page. If the page lost its connection (the computer slept overnight, the network dropped) it reloaded as a brand-new page with a fresh countdown, so it looked wide awake the next morning. The countdown is now kept for the whole app and counted in real time, so a page that comes back after a night away starts asleep, and typing in one tab keeps every tab awake.
+
 ## 0.3.2 - 02-12-2026
 
 ### Changed

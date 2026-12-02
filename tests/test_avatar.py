@@ -15,6 +15,7 @@ from citraia.webui.avatar import (
     SLEEP_AFTER_SECONDS,
     TALK_AFTER_SECONDS,
     AvatarBrain,
+    IdleSince,
 )
 from citraia.webui.context import AppContext
 from tests.test_settings_sections import box, open_section, save, saved_settings
@@ -112,6 +113,40 @@ def test_it_dozes_off_after_a_quiet_spell_and_typing_wakes_it():
     assert cat.state == "sleep"
     cat.typing()
     assert cat.state == "listening"
+
+
+def test_a_page_that_reloads_after_a_long_quiet_spell_starts_asleep_not_awake():
+    # The connection dropped overnight, so the page reloaded and got a brand-new avatar. It must know the app has been
+    # quiet for hours, not start awake with a fresh five minutes.
+    idle = IdleSince()
+    clock = Clock()
+    first = AvatarBrain([].append, clock, idle)
+    first.typing()  # the last thing that happened
+    clock.now += 8 * 3600  # a night passes
+    second = AvatarBrain([].append, clock, idle)  # the reloaded page
+    second.tick()
+    assert second.state == "sleep"
+    second.typing()  # and a key wakes it, as ever
+    assert second.state == "listening"
+
+
+def test_a_page_reloaded_soon_after_something_happened_stays_awake_and_pages_share_activity():
+    idle = IdleSince()
+    clock = Clock()
+    one = AvatarBrain([].append, clock, idle)
+    clock.now += SLEEP_AFTER_SECONDS - 10
+    other_tab = AvatarBrain([].append, clock, idle)
+    other_tab.typing()  # typing in one tab counts for every tab
+    clock.now += 20
+    one.tick()
+    assert one.state == "idle"  # only 20 s since the key press, though 290 s since it was made
+
+
+def test_a_brand_new_app_starts_its_quiet_time_now():
+    clock = Clock()
+    cat = AvatarBrain([].append, clock, IdleSince())
+    cat.tick()
+    assert cat.state == "idle"
 
 
 def test_a_freshly_loaded_page_is_told_the_state_and_mood():

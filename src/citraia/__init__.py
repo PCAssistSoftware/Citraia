@@ -6,4 +6,4 @@ folder is importable". The ``src/`` layout (code under ``src/citraia`` rather th
 project root) stops tests from accidentally importing the source folder instead of the installed package.
 """
 
-__version__ = "0.3.2"
+__version__ = "0.3.3"
