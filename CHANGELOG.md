@@ -2,6 +2,13 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.8 - 02-12-2026
+
+### Added
+
+- **Read-only tools run without a question.** An MCP server describes each of its tools, including whether it only reads (the health check, lists of models, the system information, web search) or changes something (loading, deleting or downloading a model, installing a backend). A new switch under each server in Settings > MCP servers, "...but not for tools it marks as read-only", skips the permission question for the read-only ones and still asks for the rest. It is on for Lemonade's own tools, whose set grew from 6 to 19 tools in Lemonade 2026.49 (model management, backends, audio, documentation), so looking something up no longer interrupts you while deleting a model still does. It is off for every other server, and for Lemonade's tools if you added them earlier (switch it on there). In the terminal: `/mcp readonly NAME on|off`.
+- **Choose which of a server's tools the assistant can use.** Under each connected server in Settings > MCP servers, "Choose tools" lists its tools with a switch each. A tool switched off is never offered to the model, so you can keep Lemonade's tools and turn off just its web search when Citraia's own web search is on, or leave out the model-deleting tools altogether. The choice is remembered by the tool's name, also while the server is not connected. In the terminal: `/mcp tool NAME TOOL on|off`, and `/mcp` marks switched-off tools.
+
 ## 0.3.7 - 02-12-2026
 
 ### Fixed

@@ -55,6 +55,7 @@ class ServerStatus:
     status: Status  # "stopped" also covers a disabled server
     error: str | None
     tool_names: tuple[str, ...]  # as the server calls them (without our prefix)
+    tools: tuple[RemoteTool, ...] = ()  # the same tools in full (read-only or not), for the screens
 
 
 def slugify(name: str) -> str:
@@ -134,6 +135,17 @@ class McpModule(Module):
 
     def set_require_approval(self, server_id: str, require: bool) -> None:
         self.repo.set_require_approval(server_id, require)
+        self._refresh_config(server_id)
+
+    def set_skip_read_only(self, server_id: str, skip: bool) -> None:
+        self.repo.set_skip_read_only(server_id, skip)
+        self._refresh_config(server_id)
+
+    def set_tool_enabled(self, server_id: str, tool: str, enabled: bool) -> None:
+        self.repo.set_tool_enabled(server_id, tool, enabled)
+        self._refresh_config(server_id)
+
+    def _refresh_config(self, server_id: str) -> None:
         if (connection := self._connections.get(server_id)) and (
             config := self.repo.get(server_id)
         ):
@@ -158,6 +170,7 @@ class McpModule(Module):
                     status=connection.status if connection else "stopped",
                     error=connection.error if connection else None,
                     tool_names=tuple(t.name for t in connection.tools) if connection else (),
+                    tools=tuple(connection.tools) if connection else (),
                 )
             )
         return result
@@ -176,6 +189,8 @@ class McpModule(Module):
                 continue
             slug = self._slug_for(connection.config, used)
             for remote in connection.tools:
+                if remote.name in connection.config.disabled_tools:
+                    continue  # switched off in Settings: the model never sees it
                 tools.append(self._make_tool(connection, slug, remote))
         return tools
 
@@ -195,7 +210,8 @@ class McpModule(Module):
             parameters=remote.schema,
             func=runner,
             args_model=None,  # the server validates its own arguments
-            requires_approval=connection.config.require_approval,
+            requires_approval=connection.config.require_approval
+            and not (connection.config.skip_read_only and remote.read_only),
         )
 
     @staticmethod

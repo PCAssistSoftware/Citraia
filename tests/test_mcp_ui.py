@@ -14,6 +14,7 @@ from citraia.config import Settings
 from citraia.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
 from citraia.lemonade.events import RequestStats
 from citraia.modules import McpModule, Module, Tool, build_registry
+from citraia.modules.mcp import parse_servers
 from citraia.storage import Database
 from citraia.terminal.chatloop import ChatLoop
 from citraia.webui.context import set_context
@@ -44,6 +45,9 @@ async def test_mcp_commands_import_list_switch_and_remove(tmp_path: Path):
         [
             "/mcp",
             f"/mcp import {DEMO_JSON}",
+            "/mcp readonly demo on",
+            "/mcp tool demo explode off",
+            "/mcp tool demo",
             "/mcp ask demo off",
             "/mcp off demo",
             "/mcp on demo",
@@ -71,6 +75,8 @@ async def test_mcp_commands_import_list_switch_and_remove(tmp_path: Path):
     assert "No MCP servers yet" in output
     assert "demo  connected" in output and "tools: echo, add, explode, pixel" in output
     assert "asks first" in output and "runs freely" in output  # before and after /mcp ask
+    assert "asks first (not for read-only tools)" in output
+    assert "explode (off)" in output and "Usage: /mcp tool NAME TOOL on|off" in output
     assert "demo  off" in output
     assert "Removed 'demo'." in output
     assert "not valid JSON" in output
@@ -181,10 +187,37 @@ async def test_the_web_screen_adds_lemonades_own_tools_once(user: User, tmp_path
         assert (added.name, added.transport) == ("lemonade", "http")
         assert added.url.endswith("/mcp")
         assert "/v1" not in added.url
+        assert added.skip_read_only and added.require_approval  # asks, except for read-only tools
+
+        user.find(marker="mcp-skip-read-only-lemonade").click()  # the switch is there, and it works
+        assert not module.repo.get(added.id).skip_read_only  # type: ignore[union-attr]
 
         user.find(marker="mcp-add-lemonade").click()
         await user.should_see("already exists")
         assert len(module.statuses()) == 1
+    finally:
+        await module.on_shutdown()
+        set_context(None)
+
+
+async def test_the_web_screen_switches_single_tools_off_and_on(user: User, tmp_path: Path):
+    context = make_context(tmp_path, FakeLemonade())
+    module = mcp_module(context.modules)  # type: ignore[arg-type]
+    set_context(context)
+    register_pages()
+    try:
+        await module.on_startup()
+        (config,) = await module.add_servers(parse_servers(DEMO_JSON))
+        await module.wait_settled(60)
+        await user.open("/")
+        await open_section(user, "mcp")
+        await user.should_see("4 of 4 tools on")
+        user.find(marker="mcp-tools-demo").click()  # the list opens
+        user.find(marker="mcp-tool-demo-explode").click()
+        assert module.repo.get(config.id).disabled_tools == ("explode",)  # type: ignore[union-attr]
+        assert "demo__explode" not in {t.name for t in module.get_tools()}
+        user.find(marker="mcp-tool-demo-explode").click()
+        assert module.repo.get(config.id).disabled_tools == ()  # type: ignore[union-attr]
     finally:
         await module.on_shutdown()
         set_context(None)

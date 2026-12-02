@@ -75,13 +75,47 @@ def build_mcp(module: McpModule) -> None:
             elif item.status == "failed":
                 ui.label(item.error or "Failed").classes("text-caption text-negative lr-wrap")
             elif item.status == "connected":
-                names = ", ".join(item.tool_names) or "no tools"
-                ui.label(f"Connected. Tools: {names}").classes("text-caption text-positive")
+                off = sum(1 for name in item.tool_names if name in config.disabled_tools)
+                note = f"{len(item.tool_names) - off} of {len(item.tool_names)} tools on"
+                ui.label(
+                    f"Connected. {note}" if item.tool_names else "Connected. No tools"
+                ).classes("text-caption text-positive")
+                if item.tools:
+                    tool_list(item)
             ui.switch(
                 "Ask me before running its tools",
                 value=config.require_approval,
                 on_change=lambda e, c=config: module.set_require_approval(c.id, e.value),
             ).props("dense")
+            ui.switch(
+                "...but not for tools it marks as read-only (they change nothing)",
+                value=config.skip_read_only,
+                on_change=lambda e, c=config: module.set_skip_read_only(c.id, e.value),
+            ).props("dense").mark(f"mcp-skip-read-only-{config.name}")
+
+    def tool_list(item: ServerStatus) -> None:
+        """One switch per tool: a tool switched off is never offered to the model."""
+        config = item.config
+        with (
+            ui.expansion("Choose tools")
+            .props("dense")
+            .classes("w-full")
+            .mark(f"mcp-tools-{config.name}")
+        ):
+            for remote in item.tools:
+                with ui.row().classes("w-full items-center no-wrap gap-2"):
+                    ui.switch(
+                        value=remote.name not in config.disabled_tools,
+                        on_change=lambda e, c=config, n=remote.name: module.set_tool_enabled(
+                            c.id, n, e.value
+                        ),
+                    ).props("dense").mark(f"mcp-tool-{config.name}-{remote.name}")
+                    with ui.column().classes("gap-0 flex-grow").style("min-width: 0"):
+                        ui.label(
+                            remote.name + ("  (read-only)" if remote.read_only else "")
+                        ).classes("text-weight-medium")
+                        first_line = remote.description.split("\n", 1)[0]
+                        ui.label(first_line[:160]).classes("text-caption lr-muted lr-wrap")
 
     async def toggle(server_id: str, enabled: bool) -> None:
         await module.set_enabled(server_id, enabled)
@@ -113,7 +147,10 @@ def build_mcp(module: McpModule) -> None:
         except (ServerImportError, DuplicateServerError) as error:
             ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
             return
-        ui.notify("Added Lemonade's tools. They ask before running.", type="positive")
+        ui.notify(
+            "Added Lemonade's tools. They ask before running, except the read-only ones.",
+            type="positive",
+        )
         servers.refresh()
 
     was_connecting = False

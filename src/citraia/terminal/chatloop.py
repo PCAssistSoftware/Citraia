@@ -93,6 +93,8 @@ HELP_TEXT = """[bold]Chats[/bold]
   [cyan]/mcp import JSON|FILE[/cyan]  add servers from pasted MCP JSON (one line) or a .json file
   [cyan]/mcp on|off|restart|remove NAME[/cyan]   manage one server (changes apply immediately)
   [cyan]/mcp ask NAME on|off[/cyan]  ask before running its tools (on by default)
+  [cyan]/mcp readonly NAME on|off[/cyan]  ...but not for tools the server marks read-only
+  [cyan]/mcp tool NAME TOOL on|off[/cyan]  switch one of its tools on or off (a tool that is off is never offered)
 [bold]Scheduled jobs (prompts that run by themselves)[/bold]
   [cyan]/jobs[/cyan]             list jobs, when they run next and how the last run went
   [cyan]/jobs add NAME | CRON | PROMPT[/cyan]   e.g. /jobs add Digest | 0 9 * * 1 | Summarise the news
@@ -561,11 +563,11 @@ class ChatLoop:
                 self.console.print(f"[red]{error}[/red]")
                 return
             await self._mcp_connect_and_show(module)
-        elif action in {"on", "off", "restart", "remove", "ask"}:
+        elif action in {"on", "off", "restart", "remove", "ask", "readonly", "tool"}:
             await self._mcp_manage(module, action, rest)
         else:
             self.console.print(
-                "Usage: /mcp [add|lemonade|import|on|off|restart|remove|ask] ...  (see /help)"
+                "Usage: /mcp [add|lemonade|import|on|off|restart|remove|ask|readonly|tool] ...  (see /help)"
             )
 
     async def _mcp_manage(self, module: McpModule, action: str, rest: str) -> None:
@@ -574,7 +576,13 @@ class ChatLoop:
         if config is None:
             self.console.print("[red]No MCP server with that name. See /mcp.[/red]")
             return
-        if action == "on" or action == "off":
+        if action == "tool":
+            tool, _, tool_switch = option.strip().rpartition(" ")
+            if not tool or tool_switch.lower() not in {"on", "off"}:
+                self.console.print("Usage: /mcp tool NAME TOOL on|off")
+                return
+            module.set_tool_enabled(config.id, tool.strip(), tool_switch.lower() == "on")
+        elif action == "on" or action == "off":
             await module.set_enabled(config.id, action == "on")
         elif action == "restart":
             await module.restart(config.id)
@@ -582,10 +590,14 @@ class ChatLoop:
             await module.remove(config.id)
             self.console.print(Text(f"Removed '{config.name}'.", style="dim"))
             return
-        elif option.strip().lower() in {"on", "off"}:  # ask NAME on|off
-            module.set_require_approval(config.id, option.strip().lower() == "on")
+        elif option.strip().lower() in {"on", "off"}:  # ask|readonly NAME on|off
+            switch = option.strip().lower() == "on"
+            if action == "readonly":
+                module.set_skip_read_only(config.id, switch)
+            else:
+                module.set_require_approval(config.id, switch)
         else:
-            self.console.print("Usage: /mcp ask NAME on|off")
+            self.console.print(f"Usage: /mcp {action} NAME on|off")
             return
         await self._mcp_connect_and_show(module)
 
@@ -606,6 +618,8 @@ class ChatLoop:
             )
             state = item.status if item.config.enabled else "off"
             ask = "asks first" if item.config.require_approval else "runs freely"
+            if item.config.require_approval and item.config.skip_read_only:
+                ask = "asks first (not for read-only tools)"
             self.console.print(
                 Text.assemble(
                     (f"{item.config.name}", "bold"),
@@ -617,7 +631,11 @@ class ChatLoop:
             if item.error:
                 self.console.print(Text(f"    {item.error}", style="red"))
             elif item.tool_names:
-                self.console.print(Text("    tools: " + ", ".join(item.tool_names), style="dim"))
+                shown = [
+                    f"{name} (off)" if name in item.config.disabled_tools else name
+                    for name in item.tool_names
+                ]
+                self.console.print(Text("    tools: " + ", ".join(shown), style="dim"))
 
     # --- knowledge bases -------------------------------------------------------------------------------
 

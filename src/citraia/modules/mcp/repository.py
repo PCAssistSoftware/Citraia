@@ -45,6 +45,7 @@ class ServerDefinition:
     env: Mapping[str, str] = field(default_factory=dict)
     url: str = ""
     headers: Mapping[str, str] = field(default_factory=dict)
+    skip_read_only: bool = False  # no question before a tool the server marks read-only
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +60,8 @@ class McpServerConfig:
     headers: Mapping[str, str]
     enabled: bool
     require_approval: bool  # ask before each run of this server's tools
+    skip_read_only: bool  # ...except tools the server marks read-only
+    disabled_tools: tuple[str, ...]  # tools switched off, by the server's own names
     created_at: datetime
 
     @property
@@ -75,7 +78,7 @@ def now_utc() -> datetime:
 
 _SELECT = (
     "SELECT id, name, transport, command, args_json, env_json, url, headers_json, enabled,"
-    " require_approval, created_at FROM mcp_servers"
+    " require_approval, skip_read_only, disabled_tools_json, created_at FROM mcp_servers"
 )
 
 
@@ -91,6 +94,8 @@ def _from_row(row: sqlite3.Row) -> McpServerConfig:
         headers=json.loads(row["headers_json"]),
         enabled=bool(row["enabled"]),
         require_approval=bool(row["require_approval"]),
+        skip_read_only=bool(row["skip_read_only"]),
+        disabled_tools=tuple(json.loads(row["disabled_tools_json"])),
         created_at=datetime.fromisoformat(row["created_at"]),
     )
 
@@ -109,8 +114,8 @@ class McpServerRepository:
             with self._db.transaction() as conn:
                 conn.execute(
                     "INSERT INTO mcp_servers (id, name, transport, command, args_json, env_json, url,"
-                    " headers_json, enabled, require_approval, created_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                    " headers_json, enabled, require_approval, skip_read_only, created_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
                     (
                         server_id,
                         definition.name.strip(),
@@ -121,6 +126,7 @@ class McpServerRepository:
                         definition.url,
                         json.dumps(dict(definition.headers)),
                         int(require_approval),
+                        int(definition.skip_read_only),
                         self._clock().isoformat(),
                     ),
                 )
@@ -150,13 +156,30 @@ class McpServerRepository:
     def set_require_approval(self, server_id: str, require: bool) -> None:
         self._update(server_id, "require_approval", int(require))
 
+    def set_skip_read_only(self, server_id: str, skip: bool) -> None:
+        self._update(server_id, "skip_read_only", int(skip))
+
+    def set_tool_enabled(self, server_id: str, tool: str, enabled: bool) -> None:
+        """Switch one of the server's tools on or off. The name is kept even while the server is not connected."""
+        config = self.get(server_id)
+        if config is None:
+            return
+        off = {name for name in config.disabled_tools if name != tool}
+        if not enabled:
+            off.add(tool)
+        with self._db.transaction() as conn:
+            conn.execute(
+                "UPDATE mcp_servers SET disabled_tools_json = ? WHERE id = ?",
+                (json.dumps(sorted(off)), server_id),
+            )
+
     def delete(self, server_id: str) -> None:
         with self._db.transaction() as conn:
             conn.execute("DELETE FROM mcp_servers WHERE id = ?", (server_id,))
 
     def _update(self, server_id: str, column: str, value: int) -> None:
-        # ``column`` is one of the two fixed names below, never user input; the check makes that a rule.
-        if column not in ("enabled", "require_approval"):
+        # ``column`` is one of the fixed names below, never user input; the check makes that a rule.
+        if column not in ("enabled", "require_approval", "skip_read_only"):
             raise ValueError(f"Not an updatable column: {column!r}")
         with self._db.transaction() as conn:
             conn.execute(

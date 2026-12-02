@@ -67,6 +67,11 @@ def test_lemonades_own_tools_are_found_next_to_the_chat_address():
     assert not definition.headers
 
 
+def test_lemonades_own_tools_run_read_only_tools_without_asking():
+    assert lemonade_gateway("http://ubuntu:13305/v1/").skip_read_only
+    assert not demo().skip_read_only  # any other server must be told to
+
+
 def test_lemonades_own_tools_send_the_key_chat_uses():
     definition = lemonade_gateway("https://box.example:8443/api/v1/", "secret")
     assert definition.url == "https://box.example:8443/mcp"
@@ -341,6 +346,56 @@ async def test_the_approval_setting_applies_to_the_next_call(tmp_path: Path):
         assert not registry.requires_approval(call)
         assert not registry.requires_approval(ToolCall("c", "unknown_tool", "{}"))
         assert (await registry.run(call)).content == "Echo: x"
+    finally:
+        await module.on_shutdown()
+
+
+async def test_read_only_tools_skip_the_question_only_when_the_server_is_set_to_allow_it(
+    tmp_path: Path,
+):
+    module = make_module(tmp_path)
+    await module.on_startup()
+    try:
+        (config,) = await module.add_servers([demo()])
+        await module.wait_settled(60)
+        registry = ModuleRegistry([module])
+        read_only = ToolCall("c", "demo__add", '{"a": 1, "b": 2}')
+        changes_things = ToolCall("c", "demo__echo", '{"text": "x"}')
+        assert registry.requires_approval(read_only)  # off unless asked for
+
+        module.set_skip_read_only(config.id, True)
+
+        assert not registry.requires_approval(read_only)
+        assert registry.requires_approval(changes_things)  # the server did not mark this one
+        module.set_require_approval(config.id, True)
+        assert module.repo.get(config.id).skip_read_only  # type: ignore[union-attr]  # untouched by the other switch
+    finally:
+        await module.on_shutdown()
+
+
+async def test_a_tool_switched_off_is_never_offered_and_stays_off(tmp_path: Path):
+    module = make_module(tmp_path)
+    await module.on_startup()
+    try:
+        (config,) = await module.add_servers([demo()])
+        await module.wait_settled(60)
+        offered = lambda: {t.name for t in module.get_tools()}  # noqa: E731
+        assert "demo__add" in offered() and len(offered()) == 4
+
+        module.set_tool_enabled(config.id, "add", False)
+
+        assert "demo__add" not in offered() and len(offered()) == 3
+        assert set(module.statuses()[0].tool_names) == {
+            "echo",
+            "add",
+            "explode",
+            "pixel",
+        }  # still listed
+        assert module.repo.get(config.id).disabled_tools == ("add",)  # type: ignore[union-attr]
+
+        module.set_tool_enabled(config.id, "add", True)
+        assert "demo__add" in offered()
+        assert module.repo.get(config.id).disabled_tools == ()  # type: ignore[union-attr]
     finally:
         await module.on_shutdown()
 

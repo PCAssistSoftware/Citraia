@@ -60,6 +60,7 @@ class RemoteTool:
     name: str
     description: str
     schema: dict[str, Any]  # JSON schema of the arguments, written by the server
+    read_only: bool = False  # the server says the tool changes nothing (a hint, not a guarantee)
 
 
 # The ``mcp`` library starts a server with only a short whitelist of the parent's environment variables, so
@@ -251,8 +252,14 @@ class McpConnection:
             for tool in page.tools:
                 schema = dict(tool.input_schema or {"type": "object", "properties": {}})
                 schema.pop("$schema", None)  # a meta-keyword some model servers cannot parse
+                hints = tool.annotations
                 tools.append(
-                    RemoteTool(tool.name, (tool.description or tool.title or "").strip(), schema)
+                    RemoteTool(
+                        tool.name,
+                        (tool.description or tool.title or "").strip(),
+                        schema,
+                        read_only=bool(hints and hints.read_only_hint is True),
+                    )
                 )
             cursor = page.next_cursor
             if not cursor:

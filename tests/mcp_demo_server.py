@@ -2,8 +2,8 @@
 
 Run it as a program (``python tests/mcp_demo_server.py``) and it speaks MCP over its standard input and
 output, which is exactly how the app talks to servers started with a ``command``. It offers four tools that
-cover the cases the client must handle: normal text results, structured arguments, an error, and a
-non-text result.
+cover the cases the client must handle: normal text results, structured arguments (``add`` is marked read-only), an
+error, and a non-text result.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 import base64
 
 from mcp.server.mcpserver import MCPServer
-from mcp.types import ImageContent
+from mcp.types import ImageContent, ToolAnnotations
 
 server = MCPServer("demo")
 
@@ -22,7 +22,7 @@ def echo(text: str) -> str:
     return f"Echo: {text}"
 
 
-@server.tool()
+@server.tool(annotations=ToolAnnotations(read_only_hint=True))
 def add(a: int, b: int) -> int:
     """Add two whole numbers."""
     return a + b

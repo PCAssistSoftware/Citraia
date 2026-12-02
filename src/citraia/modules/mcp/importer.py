@@ -154,6 +154,7 @@ def lemonade_gateway(base_url: str, api_key: str = "") -> ServerDefinition:
         transport="http",
         url=f"{parts.scheme}://{parts.netloc}/mcp",
         headers=headers,
+        skip_read_only=True,  # its own server: tools it marks read-only (health, lists, search) run without a question
     )
 
 

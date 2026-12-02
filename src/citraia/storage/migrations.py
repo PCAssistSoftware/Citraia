@@ -206,6 +206,15 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE scheduled_jobs ADD COLUMN last_duration_seconds REAL;
     """,
+    # 12: MCP servers: do not ask before running a tool the server itself marks as read-only (off for existing
+    # servers; Lemonade's own tools are added with it on)
+    """
+    ALTER TABLE mcp_servers ADD COLUMN skip_read_only INTEGER NOT NULL DEFAULT 0;
+    """,
+    # 13: MCP servers: tools switched off one by one (a JSON list of the server's own tool names)
+    """
+    ALTER TABLE mcp_servers ADD COLUMN disabled_tools_json TEXT NOT NULL DEFAULT '[]';
+    """,
 ]
 
 
