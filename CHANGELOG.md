@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.9 - 02-12-2026
+
+### Fixed
+
+- **The MCP servers screen no longer shows "Connecting..." for good.** The screen redrew only when it happened to catch a server in the middle of connecting, on one of its once-a-second checks. A server on the same computer (Lemonade's own tools, for one) connects in a fraction of a second, so it was often finished between two checks and the spinner stayed until the page was reloaded, and the reconnect button seemed to do nothing. The screen now compares what it last drew with what the servers are doing, and redraws whenever they differ. The "Choose tools" count also follows the switches at once.
+
 ## 0.3.8 - 02-12-2026
 
 ### Added

@@ -35,8 +35,19 @@ EXAMPLE = (
 def build_mcp(module: McpModule) -> None:
     """Draw the section into the current container (the Settings dialog puts it in a panel)."""
 
+    def snapshot() -> tuple:
+        """What the list shows: when this changes, the list is out of date."""
+        return tuple(
+            (s.config.id, s.config.enabled, s.status, s.error, s.tool_names)
+            for s in module.statuses()
+        )
+
+    drawn: tuple = ()
+
     @ui.refreshable
     def servers() -> None:
+        nonlocal drawn
+        drawn = snapshot()
         statuses = module.statuses()
         if not statuses:
             ui.label("No servers yet. Paste a server's JSON below.").classes(
@@ -75,13 +86,11 @@ def build_mcp(module: McpModule) -> None:
             elif item.status == "failed":
                 ui.label(item.error or "Failed").classes("text-caption text-negative lr-wrap")
             elif item.status == "connected":
-                off = sum(1 for name in item.tool_names if name in config.disabled_tools)
-                note = f"{len(item.tool_names) - off} of {len(item.tool_names)} tools on"
-                ui.label(
-                    f"Connected. {note}" if item.tool_names else "Connected. No tools"
-                ).classes("text-caption text-positive")
+                summary = ui.label(connected_text(item.tool_names, config.disabled_tools)).classes(
+                    "text-caption text-positive"
+                )
                 if item.tools:
-                    tool_list(item)
+                    tool_list(item, summary)
             ui.switch(
                 "Ask me before running its tools",
                 value=config.require_approval,
@@ -93,9 +102,23 @@ def build_mcp(module: McpModule) -> None:
                 on_change=lambda e, c=config: module.set_skip_read_only(c.id, e.value),
             ).props("dense").mark(f"mcp-skip-read-only-{config.name}")
 
-    def tool_list(item: ServerStatus) -> None:
+    def connected_text(tool_names: tuple[str, ...], disabled: tuple[str, ...]) -> str:
+        if not tool_names:
+            return "Connected. No tools"
+        on = sum(1 for name in tool_names if name not in disabled)
+        return f"Connected. {on} of {len(tool_names)} tools on"
+
+    def tool_list(item: ServerStatus, summary: ui.label) -> None:
         """One switch per tool: a tool switched off is never offered to the model."""
         config = item.config
+
+        def switch_tool(server_id: str, name: str, on: bool) -> None:
+            module.set_tool_enabled(server_id, name, on)
+            if current := module.repo.get(
+                server_id
+            ):  # keep the count above right without redrawing (and closing) the list
+                summary.set_text(connected_text(item.tool_names, current.disabled_tools))
+
         with (
             ui.expansion("Choose tools")
             .props("dense")
@@ -106,9 +129,7 @@ def build_mcp(module: McpModule) -> None:
                 with ui.row().classes("w-full items-center no-wrap gap-2"):
                     ui.switch(
                         value=remote.name not in config.disabled_tools,
-                        on_change=lambda e, c=config, n=remote.name: module.set_tool_enabled(
-                            c.id, n, e.value
-                        ),
+                        on_change=lambda e, c=config, n=remote.name: switch_tool(c.id, n, e.value),
                     ).props("dense").mark(f"mcp-tool-{config.name}-{remote.name}")
                     with ui.column().classes("gap-0 flex-grow").style("min-width: 0"):
                         ui.label(
@@ -153,15 +174,15 @@ def build_mcp(module: McpModule) -> None:
         )
         servers.refresh()
 
-    was_connecting = False
-
     def poll() -> None:
-        """Redraw while any server is connecting, and once more when it has settled (to show the result)."""
-        nonlocal was_connecting
-        connecting = any(s.status == "connecting" and s.config.enabled for s in module.statuses())
-        if connecting or was_connecting:
+        """Redraw when a server's state has changed since the list was drawn (connected, failed, reconnecting).
+
+        Comparing with what was drawn, rather than watching for the "connecting" moment, matters because a local
+        server connects in a fraction of a second, so it can be done between two checks and would never be seen
+        connecting, leaving the spinner on screen.
+        """
+        if snapshot() != drawn:
             servers.refresh()
-        was_connecting = connecting
 
     with ui.column().classes("w-full gap-2"):
         ui.label(

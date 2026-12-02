@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from collections.abc import AsyncIterator
@@ -15,6 +16,7 @@ from citraia.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCalls
 from citraia.lemonade.events import RequestStats
 from citraia.modules import McpModule, Module, Tool, build_registry
 from citraia.modules.mcp import parse_servers
+from citraia.modules.mcp.connection import RemoteTool
 from citraia.storage import Database
 from citraia.terminal.chatloop import ChatLoop
 from citraia.webui.context import set_context
@@ -216,8 +218,61 @@ async def test_the_web_screen_switches_single_tools_off_and_on(user: User, tmp_p
         user.find(marker="mcp-tool-demo-explode").click()
         assert module.repo.get(config.id).disabled_tools == ("explode",)  # type: ignore[union-attr]
         assert "demo__explode" not in {t.name for t in module.get_tools()}
+        await user.should_see("3 of 4 tools on")  # the count follows the switch
         user.find(marker="mcp-tool-demo-explode").click()
         assert module.repo.get(config.id).disabled_tools == ()  # type: ignore[union-attr]
+    finally:
+        await module.on_shutdown()
+        set_context(None)
+
+
+async def test_the_web_screen_shows_a_server_that_connected_after_it_was_drawn(
+    user: User, tmp_path: Path
+):
+    context = make_context(tmp_path, FakeLemonade())
+    module = mcp_module(context.modules)  # type: ignore[arg-type]
+    set_context(context)
+    register_pages()
+    try:
+        await module.on_startup()
+        await user.open("/")
+        await open_section(user, "mcp")
+        # A change made while the screen is open, outside its own buttons: the screen must catch up on its own.
+        await module.add_servers(parse_servers(DEMO_JSON))
+        await user.should_see("4 of 4 tools on", retries=150)
+    finally:
+        await module.on_shutdown()
+        set_context(None)
+
+
+async def test_the_web_screen_is_not_left_showing_connecting_when_a_server_connects_between_two_checks(
+    user: User, tmp_path: Path
+):
+    """A local server connects in a fraction of a second, so it can finish between two of the screen's
+    once-a-second checks and never be seen "connecting"; the spinner used to stay until the page was reloaded."""
+    context = make_context(tmp_path, FakeLemonade())
+    module = mcp_module(context.modules)  # type: ignore[arg-type]
+    set_context(context)
+    register_pages()
+    try:
+        await module.on_startup()
+        await user.open("/")
+        await open_section(user, "mcp")
+        await user.should_see("Add servers")
+        user.find(marker="mcp-json").type(DEMO_JSON)
+        user.find(marker="mcp-add").click()
+        await user.should_see("Connecting")  # drawn while it is still connecting
+
+        (config,) = module.repo.list()
+        connection = module._connections[config.id]
+        task = connection._task
+        assert task is not None
+        task.cancel()  # stand in for a connection that finishes at once
+        await asyncio.wait({task})
+        connection.status = "connected"
+        connection.tools = [RemoteTool("echo", "Repeat the text back.", {"type": "object"})]
+
+        await user.should_see("1 of 1 tools on", retries=150)
     finally:
         await module.on_shutdown()
         set_context(None)
