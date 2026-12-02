@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "citraia"
-version = "0.3.6"
+version = "0.3.7"
 description = "Citraia - a local AI agent for Lemonade Server (Python edition)"
 readme = "README.md"
 license = "MIT"
@@ -16,7 +16,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "openai>=1.50",   # talks to Lemonade's OpenAI-compatible API
-    "nicegui>=3.0",  # the web UI: build pages in Python, served to the browser
+    "nicegui>=3.0,<4",  # the web UI: build pages in Python, served to the browser (4.x renamed element ids and changes dialogs: not yet supported)
     "httpx2>=2.13",   # HTTP client for Lemonade's own endpoints (the OpenAI SDK is built on it too)
     "pydantic>=2.7",  # typed data models and settings
     "rich>=13",       # colourful, readable terminal output

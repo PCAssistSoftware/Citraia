@@ -309,6 +309,6 @@ class Avatar:
             return
         code = (
             f"(function(f){{if(f&&f.contentWindow)f.contentWindow.postMessage({json.dumps(message)},'*');}})"
-            f"(document.getElementById('c{self._frame.id}'))"
+            "(document.querySelector('.lr-avatar iframe'))"  # by class: the id NiceGUI gives it changed in version 4
         )
         self._frame.client.run_javascript(code)

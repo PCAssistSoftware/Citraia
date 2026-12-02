@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 from nicegui import ui
 from nicegui.testing import User
@@ -14,6 +15,7 @@ from citraia.webui.avatar import (
     MOOD_SECONDS,
     SLEEP_AFTER_SECONDS,
     TALK_AFTER_SECONDS,
+    Avatar,
     AvatarBrain,
     IdleSince,
 )
@@ -147,6 +149,21 @@ def test_a_brand_new_app_starts_its_quiet_time_now():
     cat = AvatarBrain([].append, clock, IdleSince())
     cat.tick()
     assert cat.state == "idle"
+
+
+def test_messages_to_the_page_find_the_avatar_by_class_not_by_nicegui_id():
+    """NiceGUI 4 renamed its element ids (c12 became ng-12): looking the avatar up by id silently stopped every message."""
+    sent: list[str] = []
+    frame = SimpleNamespace(
+        is_deleted=False, id=12, client=SimpleNamespace(run_javascript=sent.append)
+    )
+    avatar = Avatar(True, "citron")
+    avatar._frame = cast(Any, frame)
+    avatar._post({"type": "state", "value": "sleep"})
+    (code,) = sent
+    assert "querySelector('.lr-avatar iframe')" in code
+    assert "getElementById" not in code and "12" not in code
+    assert '"value": "sleep"' in code
 
 
 def test_a_freshly_loaded_page_is_told_the_state_and_mood():

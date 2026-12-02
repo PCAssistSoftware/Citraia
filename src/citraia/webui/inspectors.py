@@ -264,15 +264,15 @@ def _lemonade_log_panel(context: AppContext, dialog: ui.dialog) -> None:
         .style("max-height: 55vh; min-height: 12rem; overflow: auto")
         .mark("lemonade-log")
     )
-    box_id = f"c{box.id}"
 
     def shown() -> list[LogEntry]:
         return filter_entries(entries, level=level.value, text=search.value or "")
 
     def redraw() -> None:
         box.set_content(render_log_html(shown()) or "(nothing to show)")
+        # By class, not by the id NiceGUI gives the element (it changed in version 4); one log shows at a time.
         ui.run_javascript(
-            f"const e=getElementById({box_id!r}); if (e) e.scrollTop = e.scrollHeight"
+            "const e = document.querySelector('.lr-log'); if (e) e.scrollTop = e.scrollHeight"
         )
         state.dirty = False
 

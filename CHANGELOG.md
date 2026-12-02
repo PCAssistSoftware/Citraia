@@ -2,6 +2,16 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.7 - 02-12-2026
+
+### Fixed
+
+- **The avatar now works with NiceGUI 4.** An installed copy (`uv tool` or `pipx`) takes the newest NiceGUI, which is now version 4, and that version renamed the ids it gives page elements (`c12` became `ng-12`). The app found the avatar by that id, so every message to it (typing, thinking, speaking, sleeping) was silently lost and the avatar sat there looking awake. It is now found by its class, which works with both. The Lemonade log viewer had the same flaw (it no longer scrolled to the newest line) and is fixed the same way.
+
+### Changed
+
+- **NiceGUI is held below version 4 for now.** A fresh install or an upgrade now takes the newest NiceGUI 3, the version Citraia is tested with. NiceGUI 4 changes several things the app relies on (element ids, dialog behaviour) and three of the app's dialog tests fail on it, so it will be moved to separately.
+
 ## 0.3.6 - 02-12-2026
 
 ### Fixed

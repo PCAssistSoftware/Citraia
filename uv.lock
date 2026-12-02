@@ -532,7 +532,7 @@ wheels = [
 
 [[package]]
 name = "citraia"
-version = "0.3.6"
+version = "0.3.7"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
@@ -577,7 +577,7 @@ requires-dist = [
     { name = "httpx2", specifier = ">=2.13" },
     { name = "mcp", specifier = ">=2" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
-    { name = "nicegui", specifier = ">=3.0" },
+    { name = "nicegui", specifier = ">=3.0,<4" },
     { name = "numpy", specifier = ">=2" },
     { name = "openai", specifier = ">=1.50" },
     { name = "openpyxl", specifier = ">=3.1" },
