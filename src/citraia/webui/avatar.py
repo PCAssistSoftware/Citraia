@@ -25,6 +25,7 @@ Python ideas used here:
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -34,6 +35,8 @@ from nicegui import app, ui
 
 from citraia.chats import ToolStarted
 from citraia.lemonade import ReasoningDelta, TextDelta
+
+log = logging.getLogger(__name__)
 
 type AvatarState = Literal["idle", "listening", "thinking", "speaking", "sleep"]
 type Mood = Literal["neutral", "happy", "curious", "annoyed"]
@@ -117,6 +120,11 @@ class AvatarBrain:
         )
         if self._idle.at is None:  # a brand-new app: its quiet time starts now
             self._touch()
+        else:
+            log.info(
+                "Avatar page opened; the app has been quiet for %.0f s",
+                self._clock() - self._idle.at,
+            )
         self._listening_until = 0.0
         self._mood_until = 0.0
         self._stop_talk_at = 0.0
@@ -225,6 +233,17 @@ class AvatarBrain:
 
     def _set_state(self, state: AvatarState) -> None:
         if state != self.state:
+            if "sleep" in (
+                state,
+                self.state,
+            ):  # the log shows when it slept or woke, and why it may not have
+                log.info(
+                    "Avatar %s -> %s (quiet for %.0f s, chat model ready: %s)",
+                    self.state,
+                    state,
+                    self._clock() - (self._idle.at or self._clock()),
+                    self.model_ready,
+                )
             self.state = state
             self._send({"type": "state", "value": state})
 
