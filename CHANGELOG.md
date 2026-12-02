@@ -6,7 +6,7 @@ What changed in each version of the Python edition, newest first. Each entry is 
 
 ### Changed
 
-- **The name is now shown as a logo.** The lemon with a face, and the name with its "ai" in yellow (as on the website), appear in the header of the web app (on windows wide enough for it), on the login page and in the "Citraia has stopped" notice. The browser tab's icon is the same lemon instead of the plain lemon emoji. The yellow is a deeper gold on the light theme and the bright yellow on the dark one.
+- **The name is now shown as a logo.** The lemon with a face, and the name with its "ai" in yellow (as on the website), appear in the middle of the web app's header while no chat has a name yet (at start-up and on a new chat; a saved chat shows its own title there, as before), on the login page and in the "Citraia has stopped" notice. The browser tab's icon is the same lemon instead of the plain lemon emoji. The yellow is a deeper gold on the light theme and the bright yellow on the dark one.
 
 ## 0.3.1 - 01-12-2026
 

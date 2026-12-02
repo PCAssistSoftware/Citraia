@@ -212,8 +212,6 @@ class ChatPage:
     def _build_header(self) -> None:
         with ui.header().props("bordered").classes("items-center gap-2 q-px-sm"):
             ui.button(icon="menu", on_click=lambda: self.left.toggle()).props("flat dense round")
-            # The logo and name; left out on a narrow window, where the header needs the room for its buttons.
-            ui.html(wordmark_html(26), sanitize=False).classes("gt-sm q-mr-sm").mark("brand")
             self.model_select = (
                 GroupedSelect({}, on_change=self._model_selected)
                 .props("dense outlined options-dense behavior=menu")
@@ -236,13 +234,19 @@ class ChatPage:
                 self.job_note_tip = ui.tooltip("").mark("job-running-tip")
             self.job_note.set_visibility(False)
             self.loading_row.set_visibility(False)
+            # The middle of the header: a chat's own title, or, while there is no named chat (at start-up and on a new
+            # chat), the Citraia logo and name. _update_title swaps between the two.
             self.title = (
-                ui.label("Citraia")
+                ui.label("")
                 .classes("text-subtitle1 text-weight-medium ellipsis flex-grow text-center q-mx-sm")
                 .style(
                     "min-width: 0"
                 )  # lets a long title shrink to an ellipsis instead of pushing the buttons out
             )
+            self.title_brand = ui.row().classes("flex-grow justify-center q-mx-sm").mark("brand")
+            with self.title_brand:
+                ui.html(wordmark_html(26), sanitize=False)
+            self.title.set_visibility(False)
 
             self.health_button = ui.button(on_click=self._poll_health).props("flat dense no-caps")
             with self.health_button:
@@ -734,7 +738,11 @@ class ChatPage:
 
     def _update_title(self) -> None:
         session = self.conversation.session
-        self.title.text = session.title if session else "New chat"
+        self.title.text = session.title if session else ""
+        self.title.set_visibility(
+            session is not None
+        )  # a saved chat shows its title, anything else the logo
+        self.title_brand.set_visibility(session is None)
         self._refresh_kb_select()
 
     def _show_messages(self, messages: list[StoredMessage], *, running: bool = False) -> None:

@@ -475,9 +475,21 @@ def test_the_name_is_drawn_as_a_logo_with_the_ai_in_yellow():
     )
 
 
-async def test_the_header_shows_the_logo_and_name(user: User, web: AppContext):
+async def test_the_middle_of_the_header_shows_the_logo_until_a_chat_has_a_title(
+    user: User, web: AppContext
+):
     await user.open("/")
-    await user.should_see(marker="brand")  # the header's logo and name
+    (brand,) = user.find(marker="brand").elements
+    assert brand.visible  # no chat yet: the logo and name
+
+    chat = web.repo.create_session()
+    web.repo.rename_session(chat.id, "Otters")
+    web.repo.add_message(chat.id, "user", "Tell me about otters")
+    web.repo.add_message(chat.id, "assistant", "Otters are playful.")
+    await user.open("/")
+    await user.should_see("Otters are playful.")
+    await user.should_not_see(marker="brand")  # a saved chat: its own title instead of the logo
+    await user.should_see("Otters")
 
 
 def test_side_panel_widths_have_defaults_and_stay_within_limits():
