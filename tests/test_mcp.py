@@ -400,6 +400,34 @@ async def test_a_tool_switched_off_is_never_offered_and_stays_off(tmp_path: Path
         await module.on_shutdown()
 
 
+async def test_lemonades_web_search_is_left_out_while_the_apps_own_web_search_is_on(tmp_path: Path):
+    from citraia.modules.mcp.connection import RemoteTool
+    from citraia.modules.web_search import WebSearchModule
+
+    module = make_module(tmp_path)
+    await module.on_startup()
+    try:
+        (config,) = await module.add_servers([demo()])
+        await module.wait_settled(60)
+        module._connections[config.id].tools.append(
+            RemoteTool("lemonade_web_search", "Search the web.", {"type": "object"}, read_only=True)
+        )
+        offered = lambda: {t.name for t in module.get_tools()}  # noqa: E731
+
+        assert (
+            WebSearchModule.enabled_by_default
+        )  # so the app's own search is on unless switched off
+        assert "demo__echo" in offered() and "demo__lemonade_web_search" not in offered()
+
+        module.settings.modules.enabled["web_search"] = (
+            False  # the app's own search is off: Lemonade's is offered
+        )
+        assert "demo__lemonade_web_search" in offered()
+        assert not module.hidden_by_own_search("lemonade_web_search")
+    finally:
+        await module.on_shutdown()
+
+
 async def test_servers_added_while_the_module_is_not_running_wait_for_start_up(tmp_path: Path):
     module = make_module(tmp_path)
     await module.add_servers([demo()])  # on_startup has not run yet

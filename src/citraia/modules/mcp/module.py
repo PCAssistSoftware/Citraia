@@ -46,6 +46,10 @@ from citraia.modules.tool import Tool, ToolError
 
 MAX_TOOL_NAME = 64  # the limit chat APIs put on a function name
 
+# Tools that do the same job as one of the app's own modules. While that module is on they are not offered: two
+# tools for one job only confuse the model (and Lemonade's search would be chosen over the one you set up).
+OVERLAPS_WEB_SEARCH = frozenset({"lemonade_web_search"})
+
 
 @dataclass(frozen=True, slots=True)
 class ServerStatus:
@@ -191,8 +195,17 @@ class McpModule(Module):
             for remote in connection.tools:
                 if remote.name in connection.config.disabled_tools:
                     continue  # switched off in Settings: the model never sees it
+                if self.hidden_by_own_search(remote.name):
+                    continue
                 tools.append(self._make_tool(connection, slug, remote))
         return tools
+
+    def hidden_by_own_search(self, remote_name: str) -> bool:
+        """Is this a web search tool that is left out because the app's own web search is on?"""
+        own_search_on = self.settings.modules.enabled.get(
+            "web_search", True
+        )  # on unless switched off
+        return remote_name in OVERLAPS_WEB_SEARCH and own_search_on
 
     def _slug_for(self, config: McpServerConfig, used: set[str]) -> str:
         """The prefix for this server's tools, made unique if two servers' names slugify alike."""

@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.10 - 02-12-2026
+
+### Changed
+
+- **Lemonade's web search is left out while Citraia's own web search is on.** Lemonade's tool set includes a web search (`lemonade_web_search`) that does the same job as Citraia's own, and the model could pick it over the one you set up. While the Web search module is on, that one tool is no longer offered, and in Settings > MCP servers > Choose tools it is shown switched off and greyed out with a note saying why. Turn the Web search module off and it is offered again (if you have not switched it off yourself).
+
 ## 0.3.9 - 02-12-2026
 
 ### Fixed

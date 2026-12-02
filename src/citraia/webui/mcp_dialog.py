@@ -105,7 +105,11 @@ def build_mcp(module: McpModule) -> None:
     def connected_text(tool_names: tuple[str, ...], disabled: tuple[str, ...]) -> str:
         if not tool_names:
             return "Connected. No tools"
-        on = sum(1 for name in tool_names if name not in disabled)
+        on = sum(
+            1
+            for name in tool_names
+            if name not in disabled and not module.hidden_by_own_search(name)
+        )
         return f"Connected. {on} of {len(tool_names)} tools on"
 
     def tool_list(item: ServerStatus, summary: ui.label) -> None:
@@ -127,15 +131,20 @@ def build_mcp(module: McpModule) -> None:
         ):
             for remote in item.tools:
                 with ui.row().classes("w-full items-center no-wrap gap-2"):
+                    covered = module.hidden_by_own_search(remote.name)
                     ui.switch(
-                        value=remote.name not in config.disabled_tools,
+                        value=remote.name not in config.disabled_tools and not covered,
                         on_change=lambda e, c=config, n=remote.name: switch_tool(c.id, n, e.value),
-                    ).props("dense").mark(f"mcp-tool-{config.name}-{remote.name}")
+                    ).props("dense disable" if covered else "dense").mark(
+                        f"mcp-tool-{config.name}-{remote.name}"
+                    )
                     with ui.column().classes("gap-0 flex-grow").style("min-width: 0"):
                         ui.label(
                             remote.name + ("  (read-only)" if remote.read_only else "")
                         ).classes("text-weight-medium")
                         first_line = remote.description.split("\n", 1)[0]
+                        if covered:
+                            first_line = "Not offered while Citraia's own web search is on (Settings > Modules)."
                         ui.label(first_line[:160]).classes("text-caption lr-muted lr-wrap")
 
     async def toggle(server_id: str, enabled: bool) -> None:
