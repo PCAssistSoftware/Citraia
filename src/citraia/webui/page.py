@@ -63,6 +63,7 @@ from citraia.modules.plan import PLAN_TOOL, plan_from_arguments
 from citraia.modules.tool import ToolError
 from citraia.webui import slash
 from citraia.webui.avatar import Avatar
+from citraia.webui.brand import wordmark_html
 from citraia.webui.bubbles import (
     AssistantBubble,
     add_command_note,
@@ -211,6 +212,8 @@ class ChatPage:
     def _build_header(self) -> None:
         with ui.header().props("bordered").classes("items-center gap-2 q-px-sm"):
             ui.button(icon="menu", on_click=lambda: self.left.toggle()).props("flat dense round")
+            # The logo and name; left out on a narrow window, where the header needs the room for its buttons.
+            ui.html(wordmark_html(26), sanitize=False).classes("gt-sm q-mr-sm").mark("brand")
             self.model_select = (
                 GroupedSelect({}, on_change=self._model_selected)
                 .props("dense outlined options-dense behavior=menu")

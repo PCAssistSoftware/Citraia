@@ -46,6 +46,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 
+from citraia.webui.brand import BRAND_CSS, wordmark_html
+
 SESSION_KEY = "authenticated"
 # The name of a file, not a secret (hence the scanner exemption).
 SECRET_FILE = "session_secret"  # nosec B105
@@ -168,8 +170,9 @@ def install_login(password: str) -> None:
                 ui.notify("Wrong password.", type="negative")
                 box.value = ""
 
+        ui.add_css(BRAND_CSS)  # this page does not load the app's main stylesheet
         with ui.card().classes("absolute-center w-80"):
-            ui.label("Citraia").classes("text-h6")
+            ui.html(wordmark_html(34), sanitize=False).classes("q-mb-sm").mark("login-brand")
             box = ui.input("Password", password=True, password_toggle_button=True).props(
                 "autofocus outlined"
             )

@@ -451,8 +451,33 @@ def test_the_page_script_covers_a_stopped_server():
     from citraia.webui.styles import CSS, JS
 
     # NiceGUI's own "Connection lost" notice is watched; after a few seconds a full-page notice takes over
-    assert "getElementById('popup')" in JS and "Citraia has stopped" in JS
+    assert "getElementById('popup')" in JS and "has stopped" in JS
     assert ".lr-offline.lr-offline-on" in CSS
+    assert (
+        "__BRAND__" not in JS and 'Citr<span class="lr-ai">ai</span>a' in JS
+    )  # the logo and name are in the cover
+
+
+def test_the_name_is_drawn_as_a_logo_with_the_ai_in_yellow():
+    from citraia.webui.brand import FAVICON, logo_svg, wordmark_html
+    from citraia.webui.styles import CSS
+
+    html = wordmark_html(30)
+    assert html.startswith('<span class="lr-brand"><svg') and 'width="30"' in html
+    assert 'Citr<span class="lr-ai">ai</span>a' in html
+    assert (
+        FAVICON.startswith("<svg") and 'width="64"' in FAVICON
+    )  # NiceGUI treats this as the tab icon itself
+    assert logo_svg(16).count("<path") == 4 and 'aria-hidden="true"' in logo_svg(16)
+    # the yellow follows the theme: a deeper gold on light, the bright yellow on dark
+    assert (
+        ".lr-ai { color: #d19b00; }" in CSS and "body.body--dark .lr-ai { color: #f2c400; }" in CSS
+    )
+
+
+async def test_the_header_shows_the_logo_and_name(user: User, web: AppContext):
+    await user.open("/")
+    await user.should_see(marker="brand")  # the header's logo and name
 
 
 def test_side_panel_widths_have_defaults_and_stay_within_limits():

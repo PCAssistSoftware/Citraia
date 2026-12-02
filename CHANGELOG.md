@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.2 - 02-12-2026
+
+### Changed
+
+- **The name is now shown as a logo.** The lemon with a face, and the name with its "ai" in yellow (as on the website), appear in the header of the web app (on windows wide enough for it), on the login page and in the "Citraia has stopped" notice. The browser tab's icon is the same lemon instead of the plain lemon emoji. The yellow is a deeper gold on the light theme and the bright yellow on the dark one.
+
 ## 0.3.1 - 01-12-2026
 
 ### Added

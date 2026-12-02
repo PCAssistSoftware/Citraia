@@ -30,6 +30,7 @@ from citraia.modules import ImagesModule
 from citraia.modules.images import URL_PREFIX
 from citraia.webui.auth import install_login, load_or_create_secret
 from citraia.webui.avatar import serve_avatar
+from citraia.webui.brand import FAVICON
 from citraia.webui.context import AppContext, set_context
 from citraia.webui.page import register_pages
 
@@ -168,7 +169,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             title="Citraia",
             host=args.host,
             port=args.port,
-            favicon="🍋",
+            favicon=FAVICON,  # the logo's lemon, as an SVG drawing
             reload=False,  # auto-reload on code changes needs extra set-up; off keeps start-up simple
             show=False,  # the browser is opened by open_browser above
             show_welcome_message=False,

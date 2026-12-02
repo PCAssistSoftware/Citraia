@@ -104,6 +104,7 @@ async def test_without_the_password_you_are_sent_to_the_login_page_and_with_it_y
 
     await user.open("/")
     await user.should_see(marker="login-password")
+    await user.should_see(marker="login-brand")  # the logo and name above the password box
     await user.should_not_see("The secret home page")
 
     user.find(marker="login-password").type("wrong").trigger("keydown.enter")

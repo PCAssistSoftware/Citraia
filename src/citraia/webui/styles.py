@@ -9,7 +9,12 @@ the class Quasar puts on the page in dark mode. Components use the variable, so 
 without any Python code knowing which theme is active.
 """
 
-CSS = """
+from __future__ import annotations
+
+from citraia.webui.brand import BRAND_CSS, wordmark_html
+
+CSS = (
+    """
 :root {
     --lr-assistant-bg: #eceef2;
     --lr-assistant-fg: #1b1f27;
@@ -179,6 +184,8 @@ body.lr-resizing { cursor: col-resize; user-select: none; }
 .lr-offline-card { background: var(--lr-bar-bg); color: var(--lr-bar-fg); border-radius: 12px; padding: 28px 36px; max-width: 420px; }
 .lr-offline-card b { display: block; font-size: 1.25rem; margin-bottom: 8px; }
 """
+    + BRAND_CSS
+)
 
 # Follow new content only while the reader is already near the bottom; scrolling up to read must not be
 # overridden by a reply that is still streaming.
@@ -241,7 +248,7 @@ window.lrScrollDown = function (force) {
             box = document.createElement('div');
             box.id = 'lr-offline';
             box.className = 'lr-offline';
-            box.innerHTML = '<div class="lr-offline-card"><b>Citraia has stopped</b>' +
+            box.innerHTML = '<div class="lr-offline-card"><b>__BRAND__ has stopped</b>' +
                 'The app is no longer running, so this page cannot do anything. You can close this tab. ' +
                 'If it should still be running, start it again and the page will reconnect on its own.</div>';
             document.body.appendChild(box);
@@ -272,4 +279,4 @@ window.lrScrollDown = function (force) {
     });
 })();
 </script>
-"""
+""".replace("__BRAND__", wordmark_html(22))  # the logo and name in the "has stopped" cover
