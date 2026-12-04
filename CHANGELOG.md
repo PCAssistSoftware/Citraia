@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.12 - 04-12-2026
+
+### Fixed
+
+- **Every page showed an error after upgrading to 0.3.11 on a fresh install.** A command install (`uv tool install` or `uv tool upgrade`) picks the newest version of every library, and OpenTelemetry 1.46.0, released this week, changed a function that FastAPI (the web framework under the app) still calls the old way. The app started, but each page answered with an error (a 500, "get_logger() takes 1 positional argument") and the server log filled with tracebacks. The libraries now require an OpenTelemetry version below 1.46 until FastAPI catches up. A new test makes one real request through the web framework, so a break like this shows up in the test run.
+
 ## 0.3.11 - 04-12-2026
 
 ### Added

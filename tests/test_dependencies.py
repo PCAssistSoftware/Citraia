@@ -57,8 +57,34 @@ def test_the_declared_list_has_no_leftovers_from_removed_features():
     imported = {
         INSTALL_NAME.get(top, top).lower().replace("_", "-") for top in imported_third_party()
     }
-    leftovers = (
-        declared() - imported - {"tzdata"}
-    )  # tzdata is used by zoneinfo, never imported by name
+    # tzdata is used by zoneinfo, and opentelemetry-api by FastAPI: neither is imported by name here
+    leftovers = declared() - imported - {"tzdata", "opentelemetry-api"}
 
     assert leftovers == set(), f"declared but never imported: {leftovers}"
+
+
+def test_the_web_framework_answers_a_request_with_the_libraries_a_fresh_install_picks():
+    """A plain `uv tool install` ignores uv.lock and takes the newest libraries, so a release of one of FastAPI's own
+    dependencies can break every page (OpenTelemetry 1.46 did: a 500 on each request). Making one real request catches
+    that in the test run, as long as the tests run against freshly resolved libraries (see the dependency pins)."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+
+    @app.get("/")
+    def home() -> dict[str, str]:
+        return {"ok": "yes"}
+
+    response = TestClient(app).get("/")
+
+    assert response.status_code == 200 and response.json() == {"ok": "yes"}
+
+
+def test_the_opentelemetry_cap_matches_what_is_installed():
+    """The cap in pyproject.toml is what keeps a fresh install working; this fails if the two drift apart."""
+    from importlib.metadata import version
+
+    major_minor = tuple(int(part) for part in version("opentelemetry-api").split(".")[:2])
+
+    assert major_minor < (1, 46)

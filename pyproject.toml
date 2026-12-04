@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "citraia"
-version = "0.3.11"
+version = "0.3.12"
 description = "Citraia - a local AI agent for Lemonade Server (Python edition)"
 readme = "README.md"
 license = "MIT"
@@ -32,6 +32,10 @@ dependencies = [
     "aiohttp>=3.9",   # WebSocket client for Lemonade's live server log
     "tzlocal>=5",     # the computer's own time zone, for cron schedules
     "starlette>=0.37",  # the web framework NiceGUI is built on: the login middleware uses it directly
+    # FastAPI (under NiceGUI) needs this library but allows any version from 1.44. Version 1.46.0 changed the
+    # signature of get_logger, which FastAPI still calls the old way, so every page answers with an error (500).
+    # Remove the cap once FastAPI works with it.
+    "opentelemetry-api>=1.44,<1.46",
     "tree-sitter>=0.23",  # a parser library: checks that an edited C# or Visual Basic file still parses
     "tree-sitter-c-sharp>=0.23",  # its C# grammar
     "tree-sitter-vb-dotnet>=0.3",  # its Visual Basic grammar
