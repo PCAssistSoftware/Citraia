@@ -189,7 +189,7 @@ Every capability beyond the chat is a module you switch on or off in **Settings 
 |---|---|
 | **Utilities** | the current time and a calculator |
 | **Plan** | a short checklist (`update_plan`) the assistant writes for a task with several steps and ticks off as it goes, shown live in the Stats panel. Scheduled jobs are held to it: a job that tries to finish with steps still open is sent back to them, and one that still ends with steps open is marked **incomplete** |
-| **Web search** | searches the web through SearXNG, Jina, Tavily or Firecrawl: pick one in Settings |
+| **Web search** | searches the web through SearXNG, Jina, Tavily or Firecrawl: pick one in Settings. API key boxes (here and for Lemonade) show dots, with an eye button to see what you typed |
 | **Web reader** | reads one page (the direct reader refuses private network addresses and checks every redirect), or crawls a site when a Firecrawl key is set |
 | **File system** | reads and writes files in a workspace folder and any extra folders you allow; writes ask first and show what will change |
 | **Coder** | finds, searches, outlines, reads and edits the files of a project folder; edits must match exactly once, are syntax-checked (Python, C#, JSON, TOML, XML; Visual Basic gets a warning) and show a diff before you approve them |

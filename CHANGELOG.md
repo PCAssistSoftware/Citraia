@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.11 - 04-12-2026
+
+### Added
+
+- **A button to show or hide an API key.** The key boxes in Settings > Lemonade and Settings > Web search (Jina, Tavily and Firecrawl) still show dots, but now have an eye button at the right end: press it to see what you typed, and again to hide it. It is there so you can check a pasted key without retyping it.
+
 ## 0.3.10 - 02-12-2026
 
 ### Changed

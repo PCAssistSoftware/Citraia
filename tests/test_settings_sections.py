@@ -70,6 +70,39 @@ async def test_the_lemonade_section_saves_address_models_and_key_and_says_a_rest
     assert user.notify.contains("Restart the app")
 
 
+def eye_of(field):
+    """The show/hide button inside a key box (NiceGUI puts it in the box's append slot)."""
+    (eye,) = field.slots["append"].children
+    return eye
+
+
+def press(eye) -> None:
+    """Press the eye (the icon's click handler is what NiceGUI's own password button uses)."""
+    for listener in list(eye._event_listeners.values()):
+        if listener.type == "click":
+            listener.handler(None)
+
+
+async def test_api_key_boxes_are_hidden_but_have_a_button_to_show_what_was_typed(
+    user: User, web: AppContext
+):
+    await open_section(user, "lemonade")
+    await user.should_see(marker="lemonade-key")
+    for marker in (
+        "lemonade-key",
+        "websearch-jina-key",
+        "websearch-tavily-key",
+        "websearch-firecrawl-key",
+    ):
+        field = box(user, marker)
+        eye = eye_of(field)
+        assert field.props["type"] == "password"  # dots by default
+        press(eye)
+        assert field.props["type"] == "text" and eye.props["name"] == "visibility"
+        press(eye)
+        assert field.props["type"] == "password" and eye.props["name"] == "visibility_off"
+
+
 async def test_the_model_lists_come_from_lemonade_by_kind(user: User, web: AppContext):
     await user.open("/")
     await open_section(user, "lemonade")

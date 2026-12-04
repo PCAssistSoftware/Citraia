@@ -63,6 +63,13 @@ def _note(text: str) -> None:
     ui.label(text).classes("text-caption lr-muted")
 
 
+def secret_input(label: str, value: str) -> ui.input:
+    """A box for an API key: hidden as dots, with an eye button to show what was typed."""
+    return ui.input(label, value=value, password=True, password_toggle_button=True).props(
+        "outlined"
+    )
+
+
 def _banner_if_off(module: Module | None) -> None:
     """The reminder the other editions show on a section whose module is switched off."""
     if module is not None and not module.enabled:
@@ -89,8 +96,8 @@ def build_lemonade(settings: Settings, models: ModelChoices) -> Applier:
     lemonade = settings.lemonade
     base_url = ui.input("Base URL (requires restart)", value=lemonade.base_url).props("outlined")
     base_url.classes("w-full").mark("lemonade-url")
-    api_key = ui.input("API key (optional, requires restart)", value=lemonade.api_key)
-    api_key.props("outlined type=password").classes("w-full").mark("lemonade-key")
+    api_key = secret_input("API key (optional, requires restart)", lemonade.api_key)
+    api_key.classes("w-full").mark("lemonade-key")
     _note("Lemonade does not ask for a key unless it was started with one.")
     chat_model = (
         ui.select(
@@ -434,18 +441,18 @@ def build_web_search(
         .classes("w-full")
         .mark("websearch-results")
     )
-    jina = ui.input(
+    jina = secret_input(
         "Jina API key (optional: reading works without one at a lower rate, searching needs one)",
-        value=config_.jina_api_key,
+        config_.jina_api_key,
     )
-    jina.props("outlined type=password").classes("w-full").mark("websearch-jina-key")
-    tavily = ui.input("Tavily API key", value=config_.tavily_api_key)
-    tavily.props("outlined type=password").classes("w-full").mark("websearch-tavily-key")
-    firecrawl = ui.input(
+    jina.classes("w-full").mark("websearch-jina-key")
+    tavily = secret_input("Tavily API key", config_.tavily_api_key)
+    tavily.classes("w-full").mark("websearch-tavily-key")
+    firecrawl = secret_input(
         "Firecrawl API key (also switches on the crawl_website tool)",
-        value=config_.firecrawl_api_key,
+        config_.firecrawl_api_key,
     )
-    firecrawl.props("outlined type=password").classes("w-full").mark("websearch-firecrawl-key")
+    firecrawl.classes("w-full").mark("websearch-firecrawl-key")
     _note(
         "Keys are stored in settings.json in the data folder and sent only to that service. Content from any "
         "service is treated as untrusted: invisible and look-alike characters are stripped before the model reads it."
