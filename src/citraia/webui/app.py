@@ -42,7 +42,11 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="citraia-web", description="Citraia in your browser.")
+    parser = argparse.ArgumentParser(
+        prog="citraia-web",
+        description="Citraia in your browser.",
+        epilog="To run it in the background on Linux, see: citraia-web service --help",
+    )
     parser.add_argument(
         "--host",
         default="127.0.0.1",
@@ -129,7 +133,12 @@ def port_in_use(host: str, port: int) -> bool:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    args = build_parser().parse_args(argv)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments[:1] == ["service"]:  # citraia-web service install | uninstall | restart | status
+        from citraia.webui.service import main as service_main  # only needed for these commands
+
+        sys.exit(service_main(arguments[1:]))
+    args = build_parser().parse_args(arguments)
 
     if port_in_use(args.host, args.port):
         sys.exit(

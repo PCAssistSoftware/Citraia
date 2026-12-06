@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.14 - 06-12-2026
+
+### Added
+
+- **`citraia-web service install` runs Citraia in the background on Linux.** One command asks whether other devices on your network may use it, asks for a password twice (typed without showing; a network service needs one), saves it in a file only you can read, writes the systemd user service, starts it, and lets it run at boot even when nobody is logged in. It adds the folder that holds `npx` to the service's `PATH`, so MCP servers still start, and prints the address to open. Options: `--network` or `--local-only`, `--port`, `--data-dir` and `--base-url`. Run it again to change a setting (Enter keeps the saved password). `citraia-web service status`, `restart` and `uninstall` do the rest; `uninstall` removes the service and its two files and keeps your chats and settings. Until now the same steps had to be typed by hand from the README.
+
 ## 0.3.13 - 06-12-2026
 
 ### Added

@@ -152,72 +152,27 @@ Every page then asks for the password once, and the header has a Log out button 
 
 A terminal that runs `citraia-web` stays busy for as long as the app runs, and closing it stops the app. On Linux you can let systemd run Citraia for you instead: it starts when the computer starts, starts again if it ever stops with an error, and leaves your terminal free. This also suits scheduled jobs, which only run while Citraia is running.
 
-This is a *user* service, so it needs no root and runs as you, with your own data folder and your own tools (such as `npx` for MCP servers).
-
-**1. Find where the command is installed.** With `uv tool install` it is normally `~/.local/bin/citraia-web`:
+One command sets it up:
 
 ```bash
-which citraia-web
+citraia-web service install
 ```
 
-**2. Put the password in a private file.** A service listening on the network must have one. The file is read by systemd, so the password does not show up in the list of running programs. Write it as `NAME=value`, without quotes:
+It asks whether other devices on your network (a phone, another computer) may use it, and asks for a password twice (a network service must have one; the password is typed without showing). Then it saves the password in a file only you can read, writes the service, starts it, and lets it run at boot even when nobody is logged in. At the end it prints the address to open. It is a *user* service, so it needs no `sudo` and runs as you, with your own data folder and your own tools (such as `npx` for MCP servers; the folder holding `npx` is added to the service's `PATH` for you).
+
+Options for `install`: `--network` or `--local-only` (skips the question), `--port 8090`, `--data-dir FOLDER` and `--base-url ADDRESS`. Run it again at any time to change a setting: pressing Enter at the password question keeps the saved password. If the `CITRAIA_PASSWORD` environment variable is set, it is used instead of asking.
+
+The other commands:
 
 ```bash
-(umask 077; echo 'CITRAIA_PASSWORD=something long' > ~/.config/citraia.env)
+citraia-web service status      # running or not
+citraia-web service restart     # for example after an upgrade
+citraia-web service uninstall   # stop it and remove it (your chats and settings are kept)
 ```
 
-**3. Create the service.** Paste this to write the file `~/.config/systemd/user/citraia.service`. The name must end in exactly `.service`, and you do not need `sudo` for any step here. Change the first path in `ExecStart` if `which` showed another place:
+After an upgrade (`uv tool upgrade citraia`), run `citraia-web service restart` so it runs the new version. To see what it prints, live: `journalctl --user -u citraia -f` (Ctrl+C leaves the view, not the app). The app also keeps its own log in the data folder, in `logs/citraia.log`. If the port is already taken, the service stops with the "port in use" message in that journal and tries again every five seconds, so free the port or install again with another `--port`.
 
-```bash
-mkdir -p ~/.config/systemd/user
-cat > ~/.config/systemd/user/citraia.service <<'EOF'
-[Unit]
-Description=Citraia
-After=network-online.target
-
-[Service]
-ExecStart=%h/.local/bin/citraia-web --no-browser --host 0.0.0.0
-EnvironmentFile=%h/.config/citraia.env
-Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=default.target
-EOF
-```
-
-To change an option later, edit the `ExecStart` line (with `nano`, no `sudo`), then run `systemctl --user daemon-reload` and `systemctl --user restart citraia`. For example, add `--port 8090` (or any other option from the table below). Leave out `--host 0.0.0.0` to keep Citraia reachable from this computer only.
-
-A service starts with a short `PATH`. If you use MCP servers that start with `npx` and Node.js came from `nvm` or another folder under your home, put that folder at the front of the `PATH` line. `dirname "$(which npx)"` shows it.
-
-**4. Start it, and let it run without you being logged in:**
-
-```bash
-systemctl --user daemon-reload
-systemctl --user enable --now citraia
-loginctl enable-linger "$USER"
-```
-
-The last command is what makes it start at boot even when nobody has logged in. Without it the service stops when you log out.
-
-**5. Check on it:**
-
-```bash
-systemctl --user status citraia --no-pager   # running or not
-journalctl --user -u citraia -f        # what it prints, live (Ctrl+C leaves the view, not the app)
-```
-
-The app also keeps its own log in the data folder, in `logs/citraia.log`.
-
-**After an upgrade,** restart the service so it runs the new version:
-
-```bash
-uv tool upgrade citraia
-systemctl --user restart citraia
-```
-
-**To stop it for good,** run `systemctl --user disable --now citraia` and delete the two files from steps 2 and 3. If the port is already taken, the service stops with the "port in use" message in the journal and tries again every five seconds, so free the port or choose another with `--port`.
+`uninstall` leaves the "run without being logged in" setting on; to turn it off as well, run `loginctl disable-linger "$USER"`.
 
 Windows and macOS have no ready-made recipe yet.
 
@@ -302,6 +257,7 @@ Markdown** with the thinking, tool use and pictures kept.
 - Anything that writes, draws or uses an MCP server asks first; scheduled jobs refuse tools that need permission unless you allow them for that job
 - Text fetched from the web is cleaned before the model sees it: invisible and look-alike characters are stripped so a page cannot hide instructions in plain sight
 - An optional password protects the web app, with a lockout after repeated wrong guesses and a Log out button in the header
+- On Linux, `citraia-web service install` runs it in the background as a service that starts at boot, asking for the password and doing the setup for you
 
 ### The terminal chat
 
