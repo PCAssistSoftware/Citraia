@@ -158,9 +158,9 @@ One command sets it up:
 citraia-web service install
 ```
 
-It asks whether other devices on your network (a phone, another computer) may use it, and asks for a password twice (a network service must have one; the password is typed without showing). Then it saves the password in a file only you can read, writes the service, starts it, and lets it run at boot even when nobody is logged in. At the end it prints the address to open. It is a *user* service, so it needs no `sudo` and runs as you, with your own data folder and your own tools (such as `npx` for MCP servers; the folder holding `npx` is added to the service's `PATH` for you).
+It asks whether other devices on your network (a phone, another computer) may use it, then whether to protect it with a password and, if you say yes, asks for the password twice (typed without showing). Saying no to a password on a network service is allowed, but it warns that anyone on the network can then use Citraia. It saves the password in a file only you can read, writes the service, starts it, and lets it run at boot even when nobody is logged in. At the end it prints the address to open. It is a *user* service, so it needs no `sudo` and runs as you, with your own data folder and your own tools (such as `npx` for MCP servers; the folder holding `npx` is added to the service's `PATH` for you).
 
-Options for `install`: `--network` or `--local-only` (skips the question), `--port 8090`, `--data-dir FOLDER` and `--base-url ADDRESS`. Run it again at any time to change a setting: pressing Enter at the password question keeps the saved password. If the `CITRAIA_PASSWORD` environment variable is set, it is used instead of asking.
+Options for `install`: `--network` or `--local-only` (skips the question), `--port 8090`, `--data-dir FOLDER` and `--base-url ADDRESS`. Run it again at any time to change a setting: it offers to keep the saved password. Run from a script with nobody to ask, it uses the `CITRAIA_PASSWORD` environment variable (a network service will not install without a password from there or already saved); when you are asked, that variable is ignored.
 
 The other commands:
 
@@ -257,7 +257,7 @@ Markdown** with the thinking, tool use and pictures kept.
 - Anything that writes, draws or uses an MCP server asks first; scheduled jobs refuse tools that need permission unless you allow them for that job
 - Text fetched from the web is cleaned before the model sees it: invisible and look-alike characters are stripped so a page cannot hide instructions in plain sight
 - An optional password protects the web app, with a lockout after repeated wrong guesses and a Log out button in the header
-- On Linux, `citraia-web service install` runs it in the background as a service that starts at boot, asking for the password and doing the setup for you
+- On Linux, `citraia-web service install` runs it in the background as a service that starts at boot, asking whether to use a password and doing the setup for you
 
 ### The terminal chat
 

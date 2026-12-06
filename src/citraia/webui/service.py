@@ -184,33 +184,57 @@ def write_private(path: Path, text: str) -> None:
 # --- the password -------------------------------------------------------------------------------------------------------------
 
 
+def yes(ask_line: Asker, question: str) -> bool:
+    """A yes/no question where Enter means yes."""
+    return ask_line(f"{question} [Y/n] ").strip().lower() not in ("n", "no")
+
+
 def choose_password(
     network: bool,
     saved: str,
     *,
+    interactive: bool,
     ask: Asker = getpass.getpass,
+    ask_line: Asker = input,
     say: Callable[[str], None] = print,
     environ: os._Environ[str] | dict[str, str] | None = None,
 ) -> str:
-    """Decide the password: from ``CITRAIA_PASSWORD`` if it is set, else by asking (twice, so a typo is caught).
+    """Decide the password ("" means none).
 
-    Listening on the network needs one. A computer-only service may go without (just press Enter). If a password is
-    already saved from an earlier install, pressing Enter keeps it.
+    With a person at the keyboard, ask: keep the saved password (if there is one), else whether to use a password at
+    all and, if so, what it is (typed twice, so a typo is caught). Nothing is taken from the environment then, because
+    a variable left over in a shell would silently decide for the person.
+
+    With nobody to ask (a script), use ``CITRAIA_PASSWORD`` if it is set, else the saved password. A service on the
+    network will not install without one of those.
     """
-    env = os.environ if environ is None else environ
-    if given := env.get(PASSWORD_ENV, ""):
-        _check_password(given)
-        say(f"Using the password from the {PASSWORD_ENV} environment variable.")
-        return given
+    if not interactive:
+        given = (os.environ if environ is None else environ).get(PASSWORD_ENV, "")
+        if given:
+            _check_password(given)
+            say(f"Using the password from the {PASSWORD_ENV} environment variable.")
+            return given
+        if saved:
+            return saved
+        if network:
+            raise ServiceError(
+                f"A service that other devices can reach needs a password. Run this command in a terminal to be asked"
+                f" for one, or set {PASSWORD_ENV} first."
+            )
+        return ""
+    if saved and yes(ask_line, "A password is already saved. Keep it?"):
+        return saved
+    if not yes(ask_line, "Protect it with a password?"):
+        if network:
+            say(
+                "Without a password, anyone who can reach this computer on your network can read your chats and make"
+                " the assistant run its tools."
+            )
+        return ""
     for _ in range(3):
-        hint = " (Enter keeps the saved one)" if saved else "" if network else " (Enter for none)"
-        first = ask(f"Password for the web page{hint}: ")
+        first = ask("Password: ")
         if not first:
-            if saved:
-                return saved
-            if not network:
-                return ""
-            say("A password is needed when other devices on the network can reach it.")
+            say("The password cannot be empty.")
             continue
         try:
             _check_password(first)
@@ -274,7 +298,9 @@ def install(
     options: ServiceOptions,
     *,
     run: Runner = run_command,
+    interactive: bool = True,
     ask: Asker = getpass.getpass,
+    ask_line: Asker = input,
     say: Callable[[str], None] = print,
     environ: os._Environ[str] | dict[str, str] | None = None,
     wait: Callable[[float], None] = time.sleep,
@@ -284,7 +310,13 @@ def install(
     unit, env = unit_path(), env_path()
     already = unit.exists() or env.exists()
     password = choose_password(
-        options.network, read_saved_password(env), ask=ask, say=say, environ=environ
+        options.network,
+        read_saved_password(env),
+        interactive=interactive,
+        ask=ask,
+        ask_line=ask_line,
+        say=say,
+        environ=environ,
     )
 
     if not already and port_taken(options.port):
@@ -421,16 +453,25 @@ def main(
             network = args.network
             if not args.network and not args.local_only:
                 # Without a say from the command line, ask (and without a person to ask, stay on this computer only).
-                network = interactive and ask_line(
-                    "Let other devices on your network (phone, laptop) use it? [Y/n] "
-                ).strip().lower() not in ("n", "no")
+                network = interactive and yes(
+                    ask_line, "Let other devices on your network (phone, laptop) use it?"
+                )
             options = ServiceOptions(
                 port=args.port,
                 network=bool(network),
                 data_dir=args.data_dir,
                 base_url=args.base_url,
             )
-            install(options, run=run, ask=ask, say=say, environ=environ, wait=wait)
+            install(
+                options,
+                run=run,
+                interactive=interactive,
+                ask=ask,
+                ask_line=ask_line,
+                say=say,
+                environ=environ,
+                wait=wait,
+            )
         elif args.action == "uninstall":
             uninstall(run=run, say=say)
         elif args.action == "restart":

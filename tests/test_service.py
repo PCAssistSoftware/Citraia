@@ -67,20 +67,32 @@ def fake_linux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path / "config"
 
 
-def install(system: FakeSystem, answers: Answers, *arguments: str, say=None, **keywords) -> int:
-    lines: list[str] = [] if say is None else say
+def install(
+    system: FakeSystem,
+    passwords: Answers,
+    *arguments: str,
+    yes: Answers | None = None,
+    interactive: bool = True,
+    environ: dict[str, str] | None = None,
+) -> int:
+    """Run ``service install``. ``yes`` holds the answers to yes/no questions, ``passwords`` what is typed hidden."""
+    lines: list[str] = []
     code = service.main(
         ["install", *arguments],
         run=system,
-        ask=answers,
+        ask=passwords,
+        ask_line=yes or Answers(),
         say=lines.append,
-        interactive=False,
+        interactive=interactive,
         wait=lambda seconds: None,
-        environ={},
-        **keywords,
+        environ=environ or {},
     )
     install.lines = lines  # type: ignore[attr-defined]
     return code
+
+
+def said() -> str:
+    return "\n".join(install.lines)  # type: ignore[attr-defined]
 
 
 # --- the text of the two files -----------------------------------------------------------------------------------------------
@@ -145,9 +157,8 @@ def test_install_writes_a_private_password_file_and_the_unit_then_starts_the_ser
     fake_linux: Path,
 ):
     system = FakeSystem()
-    answers = Answers("a long secret", "a long secret")
 
-    code = install(system, answers, "--network")
+    code = install(system, Answers("a long secret", "a long secret"), "--network", yes=Answers("y"))
 
     env = fake_linux / "citraia.env"
     unit = fake_linux / "systemd" / "user" / "citraia.service"
@@ -163,65 +174,101 @@ def test_install_writes_a_private_password_file_and_the_unit_then_starts_the_ser
         and system.ran("restart", "citraia")
     )
     assert system.ran("loginctl", "enable-linger")
-    assert "Citraia is running as a service" in "\n".join(install.lines)  # type: ignore[attr-defined]
+    assert "Citraia is running as a service" in said()
 
 
-def test_the_password_is_asked_twice_and_a_mismatch_asks_again():
+def test_it_asks_whether_to_use_a_password_and_only_then_for_one():
+    passwords, yes = Answers("pw", "pw"), Answers("y")
+
+    install(FakeSystem(), passwords, "--network", yes=yes)
+
+    assert "password" in yes.asked[0].lower()
+    assert len(passwords.asked) == 2  # the password, then it again
+
+
+def test_answering_no_installs_without_a_password_and_warns_when_the_network_can_reach_it(
+    fake_linux: Path,
+):
+    passwords = Answers()
+
+    code = install(FakeSystem(), passwords, "--network", yes=Answers("n"))
+
+    assert code == 0
+    assert passwords.asked == []
+    assert not (fake_linux / "citraia.env").exists()
+    assert "anyone who can reach" in said().lower()
+
+
+def test_a_computer_only_service_without_a_password_gets_no_warning(fake_linux: Path):
+    code = install(FakeSystem(), Answers(), "--local-only", yes=Answers("n"))
+
+    assert code == 0
+    assert "anyone who can reach" not in said().lower()
+    assert "--host 127.0.0.1" in (fake_linux / "systemd" / "user" / "citraia.service").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_a_mismatch_asks_again_and_a_blank_password_is_refused():
+    passwords = Answers("", "first try", "different", "second try", "second try")
+
+    assert install(FakeSystem(), passwords, "--network", yes=Answers("y")) == 0
+
+    assert len(passwords.asked) == 5
+    assert "cannot be empty" in said()
+    assert "did not match" in said()
+
+
+def test_three_failed_tries_stop_the_install_with_nothing_written(fake_linux: Path):
+    code = install(
+        FakeSystem(), Answers("a", "b", "c", "d", "e", "f"), "--network", yes=Answers("y")
+    )
+
+    assert code == 1
+    assert not (fake_linux / "systemd").exists()
+
+
+def test_a_password_variable_left_in_the_shell_is_ignored_when_a_person_is_asked(fake_linux: Path):
+    code = install(
+        FakeSystem(),
+        Answers("typed one", "typed one"),
+        "--network",
+        yes=Answers("y"),
+        environ={"CITRAIA_PASSWORD": "left over"},
+    )
+
+    assert code == 0
+    assert read_saved_password(fake_linux / "citraia.env") == "typed one"
+
+
+def test_with_nobody_to_ask_the_variable_is_used(fake_linux: Path):
+    code = install(
+        FakeSystem(),
+        Answers(),
+        "--network",
+        interactive=False,
+        environ={"CITRAIA_PASSWORD": "from the shell"},
+    )
+
+    assert code == 0
+    assert read_saved_password(fake_linux / "citraia.env") == "from the shell"
+    assert "environment variable" in said()
+
+
+def test_with_nobody_to_ask_a_network_service_needs_a_password_from_somewhere(fake_linux: Path):
     system = FakeSystem()
-    answers = Answers("first try", "different", "second try", "second try")
 
-    assert install(system, answers, "--network") == 0
-
-    assert len(answers.asked) == 4
-    assert "did not match" in "\n".join(install.lines)  # type: ignore[attr-defined]
-
-
-def test_a_network_service_will_not_install_without_a_password(fake_linux: Path):
-    system = FakeSystem()
-
-    code = install(system, Answers("", "", ""), "--network")
+    code = install(system, Answers(), "--network", interactive=False)
 
     assert code == 1
     assert not (fake_linux / "systemd").exists()  # nothing was written
     assert not system.ran("enable")
 
 
-def test_a_computer_only_service_may_have_no_password(fake_linux: Path):
-    system = FakeSystem()
+def test_installing_again_keeps_the_saved_password_when_asked_to(fake_linux: Path):
+    install(FakeSystem(), Answers("keep me", "keep me"), "--network", yes=Answers("y"))
 
-    code = install(system, Answers(""), "--local-only")
-
-    assert code == 0
-    assert not (fake_linux / "citraia.env").exists()
-    assert "--host 127.0.0.1" in (fake_linux / "systemd" / "user" / "citraia.service").read_text(
-        encoding="utf-8"
-    )
-
-
-def test_the_password_in_the_environment_is_used_without_asking(fake_linux: Path):
-    system = FakeSystem()
-    answers = Answers()
-    lines: list[str] = []
-
-    code = service.main(
-        ["install", "--network"],
-        run=system,
-        ask=answers,
-        say=lines.append,
-        interactive=False,
-        wait=lambda seconds: None,
-        environ={"CITRAIA_PASSWORD": "from the shell"},
-    )
-
-    assert code == 0
-    assert answers.asked == []
-    assert read_saved_password(fake_linux / "citraia.env") == "from the shell"
-
-
-def test_installing_again_keeps_the_saved_password_when_enter_is_pressed(fake_linux: Path):
-    install(FakeSystem(), Answers("keep me", "keep me"), "--network")
-
-    code = install(FakeSystem(), Answers(""), "--network", "--port", "8123")
+    code = install(FakeSystem(), Answers(), "--network", "--port", "8123", yes=Answers("y"))
 
     assert code == 0
     assert read_saved_password(fake_linux / "citraia.env") == "keep me"
@@ -230,34 +277,32 @@ def test_installing_again_keeps_the_saved_password_when_enter_is_pressed(fake_li
     )
 
 
+def test_installing_again_can_change_the_password(fake_linux: Path):
+    install(FakeSystem(), Answers("old one", "old one"), "--network", yes=Answers("y"))
+
+    install(FakeSystem(), Answers("new one", "new one"), "--network", yes=Answers("n", "y"))
+
+    assert read_saved_password(fake_linux / "citraia.env") == "new one"
+
+
 def test_without_a_person_to_ask_and_no_choice_given_it_stays_on_this_computer(fake_linux: Path):
-    install(FakeSystem(), Answers(""))
+    install(FakeSystem(), Answers(), interactive=False)
 
     assert "--host 127.0.0.1" in (fake_linux / "systemd" / "user" / "citraia.service").read_text(
         encoding="utf-8"
     )
 
 
-def test_the_question_about_the_network_is_asked_when_there_is_a_person():
-    asked: list[str] = []
+def test_the_question_about_the_network_is_asked_when_there_is_a_person(fake_linux: Path):
+    yes = Answers("y", "y")  # network: yes; password: yes
 
-    def answer(prompt: str) -> str:
-        asked.append(prompt)
-        return "y"
-
-    code = service.main(
-        ["install"],
-        run=FakeSystem(),
-        ask=Answers("pw", "pw"),
-        ask_line=answer,
-        say=lambda text: None,
-        interactive=True,
-        wait=lambda seconds: None,
-        environ={},
-    )
+    code = install(FakeSystem(), Answers("pw", "pw"), yes=yes)
 
     assert code == 0
-    assert len(asked) == 1 and "network" in asked[0]
+    assert "network" in yes.asked[0]
+    assert "--host 0.0.0.0" in (fake_linux / "systemd" / "user" / "citraia.service").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_a_port_that_is_taken_stops_a_first_install(
@@ -265,41 +310,43 @@ def test_a_port_that_is_taken_stops_a_first_install(
 ):
     monkeypatch.setattr(service, "port_taken", lambda port: True)
 
-    code = install(FakeSystem(), Answers("pw", "pw"), "--network")
+    code = install(FakeSystem(), Answers("pw", "pw"), "--network", yes=Answers("y"))
 
     assert code == 1
-    assert "already in use" in "\n".join(install.lines)  # type: ignore[attr-defined]
+    assert "already in use" in said()
     assert not (fake_linux / "systemd").exists()
 
 
 def test_a_service_that_does_not_start_is_reported_with_the_way_to_see_why():
-    code = install(FakeSystem(active="failed"), Answers("pw", "pw"), "--network")
+    code = install(FakeSystem(active="failed"), Answers("pw", "pw"), "--network", yes=Answers("y"))
 
     assert code == 1
-    assert "journalctl --user -u citraia" in "\n".join(install.lines)  # type: ignore[attr-defined]
+    assert "journalctl --user -u citraia" in said()
 
 
 def test_failing_to_allow_running_when_logged_out_is_a_warning_not_a_failure():
-    code = install(FakeSystem(linger_works=False), Answers("pw", "pw"), "--network")
+    code = install(
+        FakeSystem(linger_works=False), Answers("pw", "pw"), "--network", yes=Answers("y")
+    )
 
     assert code == 0
-    assert "loginctl enable-linger" in "\n".join(install.lines)  # type: ignore[attr-defined]
+    assert "loginctl enable-linger" in said()
 
 
 def test_it_says_so_where_there_is_no_systemd(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(sys, "platform", "win32")
 
-    code = install(FakeSystem(), Answers("pw", "pw"), "--network")
+    code = install(FakeSystem(), Answers(), "--network", yes=Answers("y"))
 
     assert code == 1
-    assert "Linux" in "\n".join(install.lines)  # type: ignore[attr-defined]
+    assert "Linux" in said()
 
 
 # --- uninstall, restart, status -------------------------------------------------------------------------------------------------
 
 
 def test_uninstall_stops_the_service_and_removes_both_files(fake_linux: Path):
-    install(FakeSystem(), Answers("pw", "pw"), "--network")
+    install(FakeSystem(), Answers("pw", "pw"), "--network", yes=Answers("y"))
     system = FakeSystem()
     lines: list[str] = []
 

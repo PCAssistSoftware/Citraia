@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.15 - 06-12-2026
+
+### Changed
+
+- **`citraia-web service install` now asks whether you want a password.** It used to take the password from the `CITRAIA_PASSWORD` variable whenever that was set, which meant a variable left over in your shell decided for you without a word. Now, with you at the keyboard, it asks "Protect it with a password?" and, if yes, asks for the password twice; if one is already saved it first offers to keep it. Answering no is allowed, and on a network service it warns that anyone on the network can then use Citraia. The variable is used only when nobody can be asked (a script), and a network service will not install then without a password from the variable or already saved.
+
 ## 0.3.14 - 06-12-2026
 
 ### Added
