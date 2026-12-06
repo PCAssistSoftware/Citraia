@@ -144,7 +144,80 @@ citraia-web --host 0.0.0.0
 
 **4. If it still cannot be reached, check the firewall** on the computer running Citraia. On Ubuntu: `sudo ufw allow 8080/tcp` (use your own port). On Windows, allow the app when the firewall asks the first time you start it.
 
+To run it without keeping a terminal open, and to have it start with the computer (Linux), see [Keeping it running in the background](#keeping-it-running-in-the-background-linux).
+
 Every page then asks for the password once. It travels over plain HTTP, so use it on a network you trust, and never make the port reachable from the internet. Without a password, listening on the network prints a warning.
+
+## Keeping it running in the background (Linux)
+
+A terminal that runs `citraia-web` stays busy for as long as the app runs, and closing it stops the app. On Linux you can let systemd run Citraia for you instead: it starts when the computer starts, starts again if it ever stops with an error, and leaves your terminal free. This also suits scheduled jobs, which only run while Citraia is running.
+
+This is a *user* service, so it needs no root and runs as you, with your own data folder and your own tools (such as `npx` for MCP servers).
+
+**1. Find where the command is installed.** With `uv tool install` it is normally `~/.local/bin/citraia-web`:
+
+```bash
+which citraia-web
+```
+
+**2. Put the password in a private file.** A service listening on the network must have one. The file is read by systemd, so the password does not show up in the list of running programs. Write it as `NAME=value`, without quotes:
+
+```bash
+mkdir -p ~/.config/systemd/user
+(umask 077; echo 'CITRAIA_PASSWORD=something long' > ~/.config/citraia.env)
+```
+
+**3. Create the service.** Save this as `~/.config/systemd/user/citraia.service`, changing the first path in `ExecStart` if `which` showed another place:
+
+```ini
+[Unit]
+Description=Citraia
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/citraia-web --no-browser --host 0.0.0.0
+EnvironmentFile=%h/.config/citraia.env
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+```
+
+Add `--port 8090` (or any other option from the table below) to the `ExecStart` line if you need it. Leave out `--host 0.0.0.0` to keep Citraia reachable from this computer only.
+
+A service starts with a short `PATH`. If you use MCP servers that start with `npx` and Node.js came from `nvm` or another folder under your home, put that folder at the front of the `PATH` line. `dirname "$(which npx)"` shows it.
+
+**4. Start it, and let it run without you being logged in:**
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now citraia
+loginctl enable-linger "$USER"
+```
+
+The last command is what makes it start at boot even when nobody has logged in. Without it the service stops when you log out.
+
+**5. Check on it:**
+
+```bash
+systemctl --user status citraia        # running or not
+journalctl --user -u citraia -f        # what it prints, live (Ctrl+C leaves the view, not the app)
+```
+
+The app also keeps its own log in the data folder, in `logs/citraia.log`.
+
+**After an upgrade,** restart the service so it runs the new version:
+
+```bash
+uv tool upgrade citraia
+systemctl --user restart citraia
+```
+
+**To stop it for good,** run `systemctl --user disable --now citraia` and delete the two files from steps 2 and 3. If the port is already taken, the service stops with the "port in use" message in the journal and tries again every five seconds, so free the port or choose another with `--port`.
+
+Windows and macOS have no ready-made recipe yet.
 
 ## Command-line options
 
