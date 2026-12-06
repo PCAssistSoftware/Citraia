@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.13 - 06-12-2026
+
+### Added
+
+- **A Log out button.** When a password protects the web app, the header has a Log out button at the right end. Until now the browser remembered a successful login for good and nothing inside the app could end it. Pressing the button forgets the login in that browser and goes to the password page, so the next visit asks again. It is useful on a shared computer or phone. The button is not shown when no password is set.
+
 ## 0.3.12 - 04-12-2026
 
 ### Fixed

@@ -62,6 +62,7 @@ from citraia.modules.memory import MemoryModule
 from citraia.modules.plan import PLAN_TOOL, plan_from_arguments
 from citraia.modules.tool import ToolError
 from citraia.webui import slash
+from citraia.webui.auth import log_out, login_enabled
 from citraia.webui.avatar import Avatar
 from citraia.webui.brand import wordmark_html
 from citraia.webui.bubbles import (
@@ -263,6 +264,12 @@ class ChatPage:
             ui.button(icon="insights", on_click=lambda: self.right.toggle()).props(
                 "flat dense round"
             ).tooltip("Stats / Modules")
+            if (
+                login_enabled()
+            ):  # only when a password is set: otherwise there is nothing to log out of
+                ui.button(icon="logout", on_click=log_out).props("flat dense round").tooltip(
+                    "Log out"
+                ).mark("logout")
 
     def _build_drawers(self) -> None:
         # value=None means "open only when the window is wide enough"; on a phone both start closed and the

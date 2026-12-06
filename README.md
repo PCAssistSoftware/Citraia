@@ -146,7 +146,7 @@ citraia-web --host 0.0.0.0
 
 To run it without keeping a terminal open, and to have it start with the computer (Linux), see [Keeping it running in the background](#keeping-it-running-in-the-background-linux).
 
-Every page then asks for the password once. It travels over plain HTTP, so use it on a network you trust, and never make the port reachable from the internet. Without a password, listening on the network prints a warning.
+Every page then asks for the password once, and the header has a Log out button to end the login in that browser. It travels over plain HTTP, so use it on a network you trust, and never make the port reachable from the internet. Without a password, listening on the network prints a warning.
 
 ## Keeping it running in the background (Linux)
 
@@ -163,13 +163,14 @@ which citraia-web
 **2. Put the password in a private file.** A service listening on the network must have one. The file is read by systemd, so the password does not show up in the list of running programs. Write it as `NAME=value`, without quotes:
 
 ```bash
-mkdir -p ~/.config/systemd/user
 (umask 077; echo 'CITRAIA_PASSWORD=something long' > ~/.config/citraia.env)
 ```
 
-**3. Create the service.** Save this as `~/.config/systemd/user/citraia.service`, changing the first path in `ExecStart` if `which` showed another place:
+**3. Create the service.** Paste this to write the file `~/.config/systemd/user/citraia.service`. The name must end in exactly `.service`, and you do not need `sudo` for any step here. Change the first path in `ExecStart` if `which` showed another place:
 
-```ini
+```bash
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/citraia.service <<'EOF'
 [Unit]
 Description=Citraia
 After=network-online.target
@@ -183,9 +184,10 @@ RestartSec=5
 
 [Install]
 WantedBy=default.target
+EOF
 ```
 
-Add `--port 8090` (or any other option from the table below) to the `ExecStart` line if you need it. Leave out `--host 0.0.0.0` to keep Citraia reachable from this computer only.
+To change an option later, edit the `ExecStart` line (with `nano`, no `sudo`), then run `systemctl --user daemon-reload` and `systemctl --user restart citraia`. For example, add `--port 8090` (or any other option from the table below). Leave out `--host 0.0.0.0` to keep Citraia reachable from this computer only.
 
 A service starts with a short `PATH`. If you use MCP servers that start with `npx` and Node.js came from `nvm` or another folder under your home, put that folder at the front of the `PATH` line. `dirname "$(which npx)"` shows it.
 
@@ -202,7 +204,7 @@ The last command is what makes it start at boot even when nobody has logged in. 
 **5. Check on it:**
 
 ```bash
-systemctl --user status citraia        # running or not
+systemctl --user status citraia --no-pager   # running or not
 journalctl --user -u citraia -f        # what it prints, live (Ctrl+C leaves the view, not the app)
 ```
 
@@ -299,7 +301,7 @@ Markdown** with the thinking, tool use and pictures kept.
 - File tools work inside folders you name, and a path is resolved before it is checked, so `..` and links cannot escape them
 - Anything that writes, draws or uses an MCP server asks first; scheduled jobs refuse tools that need permission unless you allow them for that job
 - Text fetched from the web is cleaned before the model sees it: invisible and look-alike characters are stripped so a page cannot hide instructions in plain sight
-- An optional password protects the web app, with a lockout after repeated wrong guesses
+- An optional password protects the web app, with a lockout after repeated wrong guesses and a Log out button in the header
 
 ### The terminal chat
 

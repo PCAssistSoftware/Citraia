@@ -6,7 +6,8 @@ chat and memory and, worse, make the assistant run its tools (write files, send 
 scheduled jobs). So a password is available, and ``citraia-web`` warns loudly if you listen on the network without one.
 
 Set it with the ``CITRAIA_PASSWORD`` environment variable (preferred: command-line arguments show up in process lists)
-or ``--password``. Then every page asks for it once, and the browser remembers it in a cookie.
+or ``--password``. Then every page asks for it once, and the browser remembers it in a cookie until the Log out button in the header
+ends it.
 
 How it works, in three small parts:
 
@@ -55,6 +56,20 @@ LOGIN_PATH = "/login"
 # NiceGUI's own files (scripts, styles) and its websocket. A page cannot load without passing the middleware, and the
 # websocket needs the client id that only an already-loaded page has.
 ALWAYS_ALLOWED_PREFIXES = ("/_nicegui",)
+
+# Set by install_login, so the page can show a Log out button only when there is a password to log in with.
+_login_installed = False
+
+
+def login_enabled() -> bool:
+    """True when a password protects the app (so there is something to log out of)."""
+    return _login_installed
+
+
+def log_out() -> None:
+    """End this browser's login and go to the login page. The next visit asks for the password again."""
+    app.storage.user.pop(SESSION_KEY, None)
+    ui.navigate.to(LOGIN_PATH)
 
 
 def password_ok(candidate: str, expected: str) -> bool:
@@ -144,6 +159,8 @@ async def _penalty() -> None:
 
 def install_login(password: str) -> None:
     """Require ``password`` for every page. Call once, before the server starts."""
+    global _login_installed
+    _login_installed = True
     throttle = LoginThrottle()
     app.add_middleware(AuthMiddleware)
 

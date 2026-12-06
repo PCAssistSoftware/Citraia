@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 
 import pytest
@@ -116,3 +117,45 @@ async def test_without_the_password_you_are_sent_to_the_login_page_and_with_it_y
 
 async def _no_wait() -> None:
     return None
+
+
+# --- logging out --------------------------------------------------------------------------------------------------------------
+# These look the module up fresh (not the one imported at the top): the web-UI tests reload the app's modules, and the page
+# under test reads the login flag from the reloaded one.
+
+
+def _live_auth():
+    return importlib.import_module("citraia.webui.auth")
+
+
+async def test_there_is_no_log_out_button_when_no_password_is_set(user: User, web, monkeypatch):
+    monkeypatch.setattr(_live_auth(), "_login_installed", False)
+
+    await user.open("/")
+    await user.should_see(marker="settings")  # the page is up
+
+    await user.should_not_see(marker="logout")
+
+
+async def test_log_out_ends_the_login_and_asks_for_the_password_again(user: User, web, monkeypatch):
+    live = _live_auth()
+    monkeypatch.setattr(
+        live, "_login_installed", False
+    )  # install_login turns it on, as in the real app
+    monkeypatch.setattr(live, "_penalty", _no_wait)
+    monkeypatch.setattr(
+        live.app, "add_middleware", lambda cls: live.app.user_middleware.append(Middleware(cls))
+    )
+    monkeypatch.setattr(live.app, "middleware_stack", None)
+    live.install_login("open sesame")
+
+    await user.open("/")
+    user.find(marker="login-password").type("open sesame").trigger("keydown.enter")
+    await user.should_see(marker="logout")  # logged in: the app is showing, with its Log out button
+
+    user.find(marker="logout").click()
+
+    await user.should_see(marker="login-password")  # back at the login page
+    await user.open("/")
+    await user.should_see(marker="login-password")  # and the app is closed to this browser again
+    await user.should_not_see(marker="settings")
