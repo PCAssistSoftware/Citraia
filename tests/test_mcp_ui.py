@@ -356,3 +356,135 @@ async def test_the_web_asks_permission_and_runs_the_tool_only_when_allowed(
         assert risky.ran == [{"target": "everything"}]
     finally:
         set_context(None)
+
+
+# --- editing a server ----------------------------------------------------------------------------------------------
+
+
+def test_a_server_is_written_as_the_json_that_adds_one_and_reads_back_the_same(tmp_path: Path):
+    from citraia.modules.mcp import server_json
+    from citraia.modules.mcp.repository import McpServerRepository, ServerDefinition
+
+    repo = McpServerRepository(Database(":memory:"))
+    stdio = repo.add(
+        ServerDefinition(
+            "pw",
+            "stdio",
+            command="npx",
+            args=("@playwright/mcp@latest", "--headless"),
+            env={"K": "v"},
+        )
+    )
+    web = repo.add(
+        ServerDefinition(
+            "site", "http", url="https://example.com/mcp", headers={"Authorization": "Bearer x"}
+        )
+    )
+
+    for config in (stdio, web):
+        (definition,) = parse_servers(server_json(config))
+        assert (definition.name, definition.transport, definition.command) == (
+            config.name,
+            config.transport,
+            config.command,
+        )
+        assert definition.args == config.args
+        assert definition.url == config.url
+        assert dict(definition.env) == dict(config.env)
+        assert dict(definition.headers) == dict(config.headers)
+
+
+def test_changing_a_server_keeps_its_switches_and_refuses_a_name_that_is_taken():
+    import pytest
+
+    from citraia.modules.mcp import DuplicateServerError
+    from citraia.modules.mcp.repository import McpServerRepository, ServerDefinition
+
+    repo = McpServerRepository(Database(":memory:"))
+    first = repo.add(ServerDefinition("pw", "stdio", command="npx", args=("a",)))
+    repo.add(ServerDefinition("other", "stdio", command="npx"))
+    repo.set_skip_read_only(first.id, True)
+    repo.set_require_approval(first.id, False)
+    repo.set_tool_enabled(first.id, "browser_close", False)
+    repo.set_enabled(first.id, False)
+
+    changed = repo.update(
+        first.id, ServerDefinition("pw2", "stdio", command="npx", args=("b", "--x"))
+    )
+
+    assert changed is not None
+    assert (changed.name, changed.args) == ("pw2", ("b", "--x"))
+    assert changed.id == first.id
+    assert changed.skip_read_only and not changed.require_approval and not changed.enabled
+    assert changed.disabled_tools == ("browser_close",)
+    with pytest.raises(DuplicateServerError):
+        repo.update(first.id, ServerDefinition("other", "stdio", command="npx"))
+    assert repo.update("no-such-id", ServerDefinition("z", "stdio", command="npx")) is None
+
+
+async def test_the_web_screen_edits_a_server_and_reconnects_it(user: User, tmp_path: Path):
+    from tests.conftest import elements
+
+    context = make_context(tmp_path, FakeLemonade())
+    module = mcp_module(context.modules)  # type: ignore[arg-type]
+    set_context(context)
+    register_pages()
+    try:
+        await module.on_startup()
+        (config,) = await module.add_servers(parse_servers(DEMO_JSON))
+        await module.wait_settled(60)
+        module.set_tool_enabled(config.id, "explode", False)
+        await user.open("/")
+        await open_section(user, "mcp")
+        await user.should_see("3 of 4 tools on")
+
+        user.find(marker="mcp-edit-demo").click()
+        await user.should_see(marker="mcp-edit-json")
+        (box,) = elements(user, "mcp-edit-json")
+        edited = json.loads(box.value)  # the box holds the server as the JSON that adds one
+        assert edited["mcpServers"]["demo"]["command"] == sys.executable
+        edited["mcpServers"]["demo"]["env"] = {"EDITED": "yes"}
+        box.value = json.dumps(edited)
+        user.find(marker="dialog-ok").click()
+
+        await user.should_see("Saved 'demo'")
+        saved = module.repo.get(config.id)
+        assert saved is not None and dict(saved.env) == {"EDITED": "yes"}
+        assert saved.disabled_tools == ("explode",)  # the tool switch survived
+        await module.wait_settled(60)
+        await user.should_see(
+            "3 of 4 tools on", retries=30
+        )  # reconnected (the list redraws once a second), and still without that tool
+    finally:
+        await module.on_shutdown()
+        set_context(None)
+
+
+async def test_editing_a_server_explains_bad_json_and_keeps_the_dialog_open(
+    user: User, tmp_path: Path
+):
+    from tests.conftest import elements
+
+    context = make_context(tmp_path, FakeLemonade())
+    module = mcp_module(context.modules)  # type: ignore[arg-type]
+    set_context(context)
+    register_pages()
+    try:
+        await module.on_startup()
+        (config,) = await module.add_servers(parse_servers(DEMO_JSON))
+        await user.open("/")
+        await open_section(user, "mcp")
+        await user.should_see("demo")
+
+        user.find(marker="mcp-edit-demo").click()
+        await user.should_see(marker="mcp-edit-json")
+        (box,) = elements(user, "mcp-edit-json")
+        box.value = "{not json"
+        user.find(marker="dialog-ok").click()
+
+        await user.should_see("not valid JSON")
+        await user.should_see(marker="mcp-edit-json")  # still open, so nothing typed is lost
+        assert module.repo.get(config.id).args == config.args  # type: ignore[union-attr]
+    finally:
+        await module.on_shutdown()
+        set_context(None)

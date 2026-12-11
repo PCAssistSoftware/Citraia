@@ -2,6 +2,16 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.19 - 11-12-2026
+
+### Added
+
+- **Edit an MCP server.** Each server in Settings now has an edit button (a pencil) next to reconnect and remove. It opens the server as the same JSON that adds one, so you can change the command, the arguments, the variables, or the address and headers, then Save. The server reconnects with the new settings. Whether it is on, the question before its tools, the read-only switch and the tools you switched off are all kept, so a change such as adding `--browser chromium` no longer means removing the server and setting it up again.
+
+### Tests
+
+- A scheduled job that fails (a server error, an empty answer, a tool that errors, a tool that never answers and runs into the time limit) is followed by another job started straight after, which runs normally and leaves nothing marked as running. A job started while another is still failing waits its turn and then runs.
+
 ## 0.3.18 - 11-12-2026
 
 ### Fixed

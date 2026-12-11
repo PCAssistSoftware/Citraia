@@ -35,7 +35,7 @@ import shlex
 from typing import Any
 from urllib.parse import urlsplit
 
-from citraia.modules.mcp.repository import ServerDefinition
+from citraia.modules.mcp.repository import McpServerConfig, ServerDefinition
 
 
 class ServerImportError(ValueError):
@@ -71,6 +71,21 @@ def parse_servers(text: str, *, default_name: str = "server") -> list[ServerDefi
             raise ServerImportError(f"The entry for '{name}' must be an object.")
         definitions.append(_definition(str(name), entry))
     return definitions
+
+
+def server_json(config: McpServerConfig) -> str:
+    """One stored server written as the same JSON block that adds one, so it can be edited and read back by
+    ``parse_servers``."""
+    entry: dict[str, Any]
+    if config.transport == "http":
+        entry = {"url": config.url}
+        if config.headers:
+            entry["headers"] = dict(config.headers)
+    else:
+        entry = {"command": config.command, "args": list(config.args)}
+        if config.env:
+            entry["env"] = dict(config.env)
+    return json.dumps({"mcpServers": {config.name: entry}}, indent=2, ensure_ascii=False)
 
 
 def _definition(name: str, entry: dict[str, Any]) -> ServerDefinition:

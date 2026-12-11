@@ -6,6 +6,7 @@ from citraia.modules.mcp.importer import (
     from_command_line,
     lemonade_gateway,
     parse_servers,
+    server_json,
 )
 from citraia.modules.mcp.module import McpModule, ServerStatus
 from citraia.modules.mcp.repository import (
@@ -27,4 +28,5 @@ __all__ = [
     "from_command_line",
     "lemonade_gateway",
     "parse_servers",
+    "server_json",
 ]

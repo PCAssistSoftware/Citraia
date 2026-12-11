@@ -150,6 +150,34 @@ class McpServerRepository:
         rows = self._db.conn.execute(f"{_SELECT} ORDER BY created_at, rowid")
         return [_from_row(row) for row in rows]
 
+    def update(self, server_id: str, definition: ServerDefinition) -> McpServerConfig | None:
+        """Change how a server is reached (its name, command, arguments, variables, address, headers).
+
+        Everything you set up around it stays: whether it is on, the question before its tools, the read-only
+        switch and the tools switched off. Returns the new settings, or ``None`` if there is no such server.
+        """
+        try:
+            with self._db.transaction() as conn:
+                conn.execute(
+                    "UPDATE mcp_servers SET name = ?, transport = ?, command = ?, args_json = ?, env_json = ?,"
+                    " url = ?, headers_json = ? WHERE id = ?",
+                    (
+                        definition.name.strip(),
+                        definition.transport,
+                        definition.command,
+                        json.dumps(list(definition.args)),
+                        json.dumps(dict(definition.env)),
+                        definition.url,
+                        json.dumps(dict(definition.headers)),
+                        server_id,
+                    ),
+                )
+        except sqlite3.IntegrityError as error:  # the UNIQUE constraint on name
+            raise DuplicateServerError(
+                f"A server called '{definition.name}' already exists."
+            ) from error
+        return self.get(server_id)
+
     def set_enabled(self, server_id: str, enabled: bool) -> None:
         self._update(server_id, "enabled", int(enabled))
 

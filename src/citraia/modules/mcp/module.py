@@ -131,6 +131,21 @@ class McpModule(Module):
                 self._connect(config)
         return added
 
+    async def update_server(
+        self, server_id: str, definition: ServerDefinition
+    ) -> McpServerConfig | None:
+        """Change how a server is reached and reconnect it with the new settings (if it is on and the module runs).
+
+        The switches around it (on or off, the question before its tools, read-only, tools switched off) are kept.
+        """
+        config = self.repo.update(server_id, definition)
+        if config is None:
+            return None
+        await self._disconnect(server_id)
+        if self._running and config.enabled:
+            self._connect(config)
+        return config
+
     async def set_enabled(self, server_id: str, enabled: bool) -> None:
         self.repo.set_enabled(server_id, enabled)
         await self._disconnect(server_id)

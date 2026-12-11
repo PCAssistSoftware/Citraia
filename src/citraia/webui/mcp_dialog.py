@@ -23,8 +23,9 @@ from citraia.modules.mcp import (
     ServerStatus,
     lemonade_gateway,
     parse_servers,
+    server_json,
 )
-from citraia.webui.dialogs import ask_confirm
+from citraia.webui.dialogs import ask_confirm, discard
 
 EXAMPLE = (
     '{"mcpServers": {"everything": {"command": "npx", "args": ["-y", '
@@ -74,6 +75,11 @@ def build_mcp(module: McpModule) -> None:
                 ui.button(icon="refresh", on_click=lambda c=config: restart(c.id)).props(
                     "flat dense round"
                 ).tooltip("Reconnect")
+                ui.button(icon="edit", on_click=lambda c=config: edit(c)).props(
+                    "flat dense round"
+                ).tooltip("Edit this server's command, arguments or address").mark(
+                    f"mcp-edit-{config.name}"
+                )
                 ui.button(icon="delete", on_click=lambda c=config: remove(c)).props(
                     "flat dense round color=negative"
                 ).tooltip("Remove this server")
@@ -158,6 +164,55 @@ def build_mcp(module: McpModule) -> None:
     async def remove(config) -> None:
         if await ask_confirm("Remove server", f"Remove '{config.name}'?", ok_text="Remove"):
             await module.remove(config.id)
+            servers.refresh()
+
+    async def edit(config) -> None:
+        """Change a server's command, arguments, variables or address. It is written as the same JSON block that
+        adds a server; the switches around it (on or off, asking first, read-only, tools switched off) are kept."""
+        # Under the page's layout, not under the list: the list is redrawn while a server connects, which would
+        # delete a dialog that lived inside it.
+        with (
+            ui.context.client.layout,
+            ui.dialog() as dialog,
+            ui.card().classes("w-full").style("max-width: 42rem"),
+        ):
+            ui.label(f"Edit {config.name}").classes("text-h6")
+            ui.label(
+                "The same JSON that adds a server. Change the name only if you want its tools to be named "
+                "differently. It reconnects when you save."
+            ).classes("text-caption lr-muted")
+            box = (
+                ui.textarea(value=server_json(config))
+                .props("outlined autogrow input-class=lr-tool-text")
+                .classes("w-full")
+                .mark("mcp-edit-json")
+            )
+            problem = (
+                ui.label().classes("text-caption text-negative lr-wrap").mark("mcp-edit-error")
+            )
+
+            async def save() -> None:
+                try:
+                    definitions = parse_servers(box.value or "", default_name=config.name)
+                    if len(definitions) != 1:
+                        raise ServerImportError(
+                            "Edit one server at a time: the JSON must hold exactly one."
+                        )
+                    updated = await module.update_server(config.id, definitions[0])
+                except (ServerImportError, DuplicateServerError) as error:
+                    problem.text = str(error)
+                    return
+                dialog.submit(updated is not None)
+
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat").mark(
+                    "dialog-cancel"
+                )
+                ui.button("Save", on_click=save).mark("dialog-ok")
+        saved = await dialog
+        discard(dialog)
+        if saved:
+            ui.notify(f"Saved '{config.name}' and reconnected it.", type="positive")
             servers.refresh()
 
     async def import_json() -> None:

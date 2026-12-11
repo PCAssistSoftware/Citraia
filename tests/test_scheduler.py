@@ -1105,3 +1105,120 @@ async def test_the_heartbeat_is_logged_while_a_run_is_slow(
 
     assert "is still running after" in caplog.text
     assert "waiting for the model" in caplog.text
+
+
+# --- a run that goes wrong must not stop the next one --------------------------------------------------------------
+
+
+class Hanging(Module):
+    """A tool that never answers, as a web page or a browser can."""
+
+    name, config_key, description = "Hanging", "hanging", "never finishes"
+
+    def get_tools(self) -> list[Tool]:
+        async def stuck(arguments: dict) -> str:
+            await asyncio.sleep(60)
+            return "never"
+
+        return [Tool("stuck", "never answers", {"type": "object"}, stuck, None)]
+
+
+class Breaking(Module):
+    """A tool that fails with an unexpected error."""
+
+    name, config_key, description = "Breaking", "breaking", "raises"
+
+    def get_tools(self) -> list[Tool]:
+        async def broken(arguments: dict) -> str:
+            raise RuntimeError("the browser crashed")
+
+        return [Tool("broken", "fails", {"type": "object"}, broken, None)]
+
+
+def calls(tool: str) -> list[ChatEvent]:
+    return [
+        ToolCallsRequested((ToolCall("c1", tool, "{}"),)),
+        Finished(RequestStats(), "tool_calls"),
+    ]
+
+
+def module_with_real_runner(client, registry, settings):
+    runner, chats, _ = make_runner(client, registry, settings)
+    clock = Clock(datetime.now(UTC))
+    repo = SchedulerRepository(Database(":memory:"), clock)
+    module = SchedulerModule(settings, repo, runner, clock=clock)  # type: ignore[arg-type]
+    return module, repo, chats
+
+
+@pytest.mark.parametrize(
+    ("first", "registry", "expected"),
+    [
+        (LemonadeError("server went away"), None, "failed"),
+        (
+            calls("broken"),
+            ModuleRegistry([Breaking(Settings())]),
+            "ok",
+        ),  # the tool error goes back to the model
+        (calls("stuck"), ModuleRegistry([Hanging(Settings())]), "timed out"),
+        (
+            [TextDelta(""), Finished(RequestStats(), "stop")],
+            None,
+            "failed",
+        ),  # an empty answer, twice
+    ],
+)
+async def test_a_job_started_straight_after_a_failed_one_runs_normally(first, registry, expected):
+    settings = Settings()
+    settings.modules.scheduler.job_timeout_seconds = 1.0
+    empty = [TextDelta(""), Finished(RequestStats(), "stop")]
+    rounds = [first]
+    if first == empty:
+        rounds.append(empty)  # an empty answer is tried twice before the job fails
+    if expected == "ok":
+        rounds.append(reply("First job answer."))  # the model carries on after the tool's error
+    client = FakeLemonade(*rounds, reply("Second job answer."))
+    module, repo, chats = module_with_real_runner(client, registry, settings)
+    one = repo.create("one", "0 9 * * *", "first prompt", None, allow_unattended_tools=True)
+    two = repo.create("two", "0 9 * * *", "second prompt", None, allow_unattended_tools=True)
+
+    first_outcome = await module.run_now(one.id)
+    second_outcome = await asyncio.wait_for(
+        module.run_now(two.id), 10
+    )  # a stuck lock would hang here
+
+    assert first_outcome is not None and second_outcome is not None
+    if (
+        expected == "ok"
+    ):  # the broken tool's error is handed to the model, which then answers (the next scripted round)
+        assert first_outcome.status == "ok"
+    else:
+        assert first_outcome.status == expected
+    assert second_outcome.status == "ok"
+    assert run_messages(chats, second_outcome.session_id)[-1].content == "Second job answer."  # type: ignore[arg-type]
+    for job in (one, two):  # neither is left tagged as running
+        assert repo.get(job.id).running_since is None  # type: ignore[union-attr]
+    assert module.live.running() == []  # nothing still shown as live
+
+
+async def test_a_job_started_while_another_is_failing_waits_its_turn_and_then_runs():
+    class Fails(FakeLemonade):
+        async def stream_chat(self, messages, model, **kwargs):
+            if len(self.requests) == 0:
+                self.requests.append({})
+                await asyncio.sleep(0.3)
+                raise LemonadeError("late failure")
+            async for event in super().stream_chat(messages, model, **kwargs):
+                yield event
+
+    client = Fails(reply("Second job answer."))
+    module, repo, chats = module_with_real_runner(client, None, Settings())
+    one = repo.create("one", "0 9 * * *", "first", None)
+    two = repo.create("two", "0 9 * * *", "second", None)
+
+    first = asyncio.create_task(module.run_now(one.id))
+    await asyncio.sleep(0.05)  # the first is mid-run
+    second = await asyncio.wait_for(module.run_now(two.id), 10)
+
+    outcome = await first
+    assert outcome is not None and outcome.status == "failed"
+    assert second is not None and second.status == "ok"
