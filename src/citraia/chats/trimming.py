@@ -1,0 +1,96 @@
+"""Shortening old tool results so a long unattended run does not make the model read an ever-growing conversation.
+
+A scheduled job that searches and reads many pages sends the whole conversation back to the model on every round,
+including every page it has read so far. After a while that is hundreds of thousands of tokens, and a server that
+has to read them again (its saved copy of the earlier part can be lost) takes minutes before it writes a word.
+
+Once the conversation passes a size limit, the results of tool calls from earlier rounds are cut down to their first
+few hundred characters, in one go. The most recent rounds are kept whole, and so are the model's own words, so
+whatever it wrote down as it went (and its plan) carries on. The *saved* chat is never touched: it still holds every
+result in full. Only what is sent to the model is shorter.
+
+It is done in one batch, not a little every round, because changing an old message makes the server read everything
+after it again: trimming one result per round would cost a re-read every round, trimming a lot rarely costs one.
+
+Python ideas used here:
+
+* Plain functions over the list-of-dictionaries messages that the chat API uses.
+* A frozen dataclass for the answer, and ``{**message, "content": ...}`` to copy a dictionary with one key changed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+CHARS_PER_TOKEN = (
+    3.5  # a rough rule for mixed web text and JSON; only used to compare with the limit
+)
+MIN_LIMIT_TOKENS = (
+    20_000  # a smaller limit would shorten results every round, which costs more than it saves
+)
+KEEP_ROUNDS = 3  # the results of this many of the newest tool rounds are always kept whole
+KEEP_CHARS = 600  # how much of a shortened result is kept
+MIN_TRIM_CHARS = 1_500  # a result shorter than this is not worth shortening
+MARK = "[... older tool result shortened"
+
+
+@dataclass(frozen=True, slots=True)
+class Trimmed:
+    """What one trimming did: how many results it shortened, and the estimated size before and after."""
+
+    count: int
+    tokens_before: int
+    tokens_after: int
+
+
+def message_chars(message: dict[str, Any]) -> int:
+    """How many characters of text one message carries (pictures are not counted)."""
+    content = message.get("content")
+    if isinstance(content, str):
+        size = len(content)
+    elif isinstance(content, list):
+        size = sum(len(str(part.get("text", ""))) for part in content if isinstance(part, dict))
+    else:
+        size = 0
+    for call in message.get("tool_calls") or ():
+        size += len(str(call.get("function", {}).get("arguments", "")))
+    return size
+
+
+def estimate_tokens(messages: list[dict[str, Any]]) -> int:
+    """About how many tokens these messages are."""
+    return round(sum(message_chars(m) for m in messages) / CHARS_PER_TOKEN)
+
+
+def trim_old_tool_results(
+    messages: list[dict[str, Any]], keep_rounds: int = KEEP_ROUNDS
+) -> Trimmed:
+    """Shorten, in place, every long tool result older than the newest ``keep_rounds`` rounds of tool calls."""
+    before = estimate_tokens(messages)
+    rounds = [
+        i for i, m in enumerate(messages) if m.get("role") == "assistant" and m.get("tool_calls")
+    ]
+    keep = max(1, keep_rounds)
+    if len(rounds) <= keep:
+        return Trimmed(0, before, before)
+    cutoff = rounds[-keep]  # everything from here on is recent
+    count = 0
+    for i in range(cutoff):
+        message = messages[i]
+        content = message.get("content")
+        if (
+            message.get("role") != "tool"
+            or not isinstance(content, str)
+            or len(content) < MIN_TRIM_CHARS
+            or MARK in content[KEEP_CHARS:]
+        ):
+            continue
+        left_out = len(content) - KEEP_CHARS
+        messages[i] = {
+            **message,
+            "content": f"{content[:KEEP_CHARS]}\n\n{MARK} to keep the conversation small: "
+            f"{left_out:,} more characters left out. If you need them, run the tool again.]",
+        }
+        count += 1
+    return Trimmed(count, before, estimate_tokens(messages))

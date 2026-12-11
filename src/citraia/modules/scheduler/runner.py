@@ -94,7 +94,7 @@ class RunLog:
 
     def __call__(self, event: object) -> None:
         # Imported here, not at the top of the file: the circular import described above.
-        from citraia.chats.conversation import ToolFinished, ToolStarted
+        from citraia.chats.conversation import HistoryTrimmed, ToolFinished, ToolStarted
 
         match event:
             case PromptProgress():
@@ -133,6 +133,15 @@ class RunLog:
                     seconds,
                 )
                 self._wait_for("the model")
+            case HistoryTrimmed():
+                logger.info(
+                    "Job %r: the conversation had grown to about %s tokens, so %d older tool results were shortened "
+                    "(now about %s tokens)",
+                    self._name,
+                    f"{event.tokens_before:,}",
+                    event.results,
+                    f"{event.tokens_after:,}",
+                )
             case ToolCallsRequested():
                 logger.info(
                     "Job %r: the model asked for %s",
@@ -274,6 +283,7 @@ class JobRunner:
                 max_rounds=config.max_tool_rounds,
             )
             conversation.max_output_tokens = config.max_output_tokens
+            conversation.trim_over_tokens = config.trim_over_tokens
             # Nobody is watching a job, so a plan the model wrote is held to: it is sent back to unfinished steps.
             conversation.enforce_plan = self._plan_enabled()
             conversation.session = (
@@ -412,6 +422,14 @@ class JobRunner:
             f"Current date and time: {now:%A %d %B %Y, %H:%M} ({now.tzname()}). "
             "You are running as a scheduled job: nobody is watching, so do the task completely and finish with "
             "a clear final answer."
+            + (
+                " A long run shortens the results of older tool calls to keep things fast, so as you go, write down "
+                "in your own words (in a short note before your next tool call, or in your plan steps) any facts you "
+                "will need later: names, dates, numbers, links. If a result you need has been shortened, run the "
+                "tool again."
+                if self._settings.modules.scheduler.trim_over_tokens
+                else ""
+            )
             + (
                 f" If the task has three or more steps, your very first action must be a call to {PLAN_TOOL} "
                 "listing the steps, before you use any other tool. Call it again as you finish each step, "

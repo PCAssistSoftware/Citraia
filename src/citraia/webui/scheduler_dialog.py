@@ -213,6 +213,7 @@ TIME_LIMIT_MAX_MINUTES = (
 ROUNDS_MIN, ROUNDS_MAX = 1, 500
 REPLY_MIN, REPLY_MAX = 256, 131_072
 CONTINUES_MIN, CONTINUES_MAX = 0, 10
+TRIM_MIN, TRIM_MAX = 0, 1_000_000
 
 
 def _limit_boxes(limits: SchedulerSettings, save: Callable[[], None]) -> None:
@@ -291,6 +292,20 @@ def _limit_boxes(limits: SchedulerSettings, save: Callable[[], None]) -> None:
         apply=lambda times: setattr(limits, "max_continuations", times),
         hint="When a reply is cut off at the longest reply, the run asks the model to carry on from where it stopped, "
         f"up to this many times. 0 turns it off. Allowed: {CONTINUES_MIN} to {CONTINUES_MAX}. The default is 2.",
+    )
+    box(
+        "Shorten old tool results above (tokens)",
+        limits.trim_over_tokens,
+        low=TRIM_MIN,
+        high=TRIM_MAX,
+        step=10_000,
+        marker="job-trim-over",
+        apply=lambda tokens: setattr(limits, "trim_over_tokens", tokens),
+        hint="A long run sends the whole conversation to the model every round, which gets slower as pages pile up "
+        "(minutes of reading before it answers). Once the conversation passes this size, the results of older tool "
+        "calls are cut down to their first part in what the model is sent; the saved chat keeps them whole. The "
+        "newest rounds are kept in full, and the model is told to note down what it needs. 0 turns it off; a value "
+        "under 20,000 counts as 20,000. The default is 80,000.",
     )
     ui.label("Changes apply from the next run and are saved at once.").classes(
         "text-caption lr-muted"

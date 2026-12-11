@@ -2,6 +2,14 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.21 - 11-12-2026
+
+### Added
+
+- **Long scheduled runs shorten old tool results.** A research job that reads many pages sent the whole conversation back to the model every round, including every page read so far. In one real run it reached 230,000 tokens, and when the server could not reuse its saved copy of the earlier part, reading it again took 12 minutes before the model wrote a word, which used up most of the time limit. Once a run's conversation passes a size limit, the results of its older tool rounds are now cut down to their first part in what the model is sent, in one batch (a little every round would make the server re-read each time). The three newest rounds stay whole, the model's own words and its plan are kept, and the saved chat still holds every result in full. The model is told this will happen and to write down names, dates, numbers and links as it goes, and to run a tool again if it needs a result that was shortened.
+- **A new box in Settings > Scheduler: "Shorten old tool results above (tokens)".** The default is 80,000. 0 turns it off, and a value under 20,000 counts as 20,000.
+- **The log says when it happens:** "the conversation had grown to about N tokens, so M older tool results were shortened (now about K tokens)".
+
 ## 0.3.20 - 11-12-2026
 
 ### Fixed

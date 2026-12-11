@@ -51,6 +51,7 @@ from citraia.attachments import (
 from citraia.chats.compaction import SUMMARY_HEADER, split_for_compaction, summarise
 from citraia.chats.models import ChatSession, Role, StoredMessage
 from citraia.chats.repository import ChatRepository
+from citraia.chats.trimming import KEEP_ROUNDS, estimate_tokens, trim_old_tool_results
 from citraia.lemonade.client import LemonadeError, is_context_overflow
 from citraia.lemonade.events import (
     ChatEvent,
@@ -115,6 +116,15 @@ class SteeringApplied:
 
 
 @dataclass(frozen=True, slots=True)
+class HistoryTrimmed:
+    """A long run's older tool results were shortened (in what is sent to the model, not in the saved chat)."""
+
+    results: int
+    tokens_before: int  # estimated size of the conversation before and after
+    tokens_after: int
+
+
+@dataclass(frozen=True, slots=True)
 class ContextUsed:
     """Modules added background text (for example recalled memories) to this message."""
 
@@ -130,6 +140,7 @@ type ConversationEvent = (
     | CompactionStarted
     | CompactionFinished
     | SteeringApplied
+    | HistoryTrimmed
 )
 type EventHandler = Callable[[ConversationEvent], None]
 # Asked before a tool that needs permission runs; True lets it run. The front end shows the question.
@@ -282,6 +293,10 @@ class Conversation:
         # The plan the assistant last wrote with the update_plan tool. A scheduled job sets ``enforce_plan`` so that
         # an answer given with steps still open sends the model back to them (a few times at most).
         self.plan: Plan | None = None
+        # A long unattended run sets a size (in tokens, 0 = never): once the conversation passes it, the results of
+        # older tool rounds are shortened in what is sent to the model (see ``trimming.py``).
+        self.trim_over_tokens = 0
+        self.trim_keep_rounds = KEEP_ROUNDS
         self.enforce_plan = False
         self.plan_nudges = 0
         self._steering: list[str] = []
@@ -467,6 +482,7 @@ class Conversation:
                 reasoning, answer = [], []
                 finished: Finished | None = None
                 calls: tuple[ToolCall, ...] = ()
+                self._trim_old_results(on_event)
                 # On the last allowed round tools are withheld, so the model has to answer in words.
                 stalled = (
                     plan_only_rounds >= MAX_PLAN_ONLY_ROUNDS
@@ -708,6 +724,14 @@ class Conversation:
         if on_event is not None:
             on_event(CompactionFinished(len(folded)))
         return True
+
+    def _trim_old_results(self, on_event: EventHandler | None) -> None:
+        """Shorten old tool results once the conversation has grown past the limit (if one is set)."""
+        if not self.trim_over_tokens or estimate_tokens(self.history) <= self.trim_over_tokens:
+            return
+        done = trim_old_tool_results(self.history, self.trim_keep_rounds)
+        if done.count and on_event is not None:
+            on_event(HistoryTrimmed(done.count, done.tokens_before, done.tokens_after))
 
     def _request_messages(
         self, turn_start: int, text: str, background: str

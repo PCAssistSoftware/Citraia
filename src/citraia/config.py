@@ -217,6 +217,16 @@ class SchedulerSettings(BaseModel):
     # less than this (APScheduler's misfire grace time; never less than a minute). A "Monday 9am" job should
     # not fire on Thursday evening just because the computer was off.
     missed_grace_minutes: int = Field(default=360, ge=0)
+    # Once the conversation of a run is this big (an estimate, in tokens), the results of its older tool rounds are cut
+    # down to their first few hundred characters in what is sent to the model (the saved chat keeps them whole). A long
+    # research run otherwise sends hundreds of thousands of tokens every round, and each full re-read takes minutes.
+    # 0 = never. A value under 20,000 is raised to it: a smaller one would shorten results every round.
+    trim_over_tokens: int = Field(default=80_000, ge=0)
+
+    @field_validator("trim_over_tokens")
+    @classmethod
+    def _not_a_tiny_limit(cls, value: int) -> int:
+        return max(value, 20_000) if value else 0
 
 
 class BackupSettings(BaseModel):
