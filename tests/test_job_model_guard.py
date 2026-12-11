@@ -236,3 +236,34 @@ async def test_a_removed_default_model_gives_one_notice_and_the_automatic_choice
         )  # the saved setting is left alone
     finally:
         set_context(None)
+
+
+async def test_the_avatar_wakes_and_thinks_while_a_job_runs_and_rests_when_it_ends(
+    user: User, tmp_path: Path, monkeypatch
+):
+    import importlib
+
+    messages: list[dict] = []
+    avatar = importlib.import_module("citraia.webui.avatar")
+    monkeypatch.setattr(avatar.Avatar, "_post", lambda self, message: messages.append(message))
+    context = make_context(tmp_path, TwoModels())
+    module = scheduler(context.modules)  # type: ignore[arg-type]
+    avatar.APP_IDLE.at = 1.0  # the app has been quiet for ages: the avatar starts asleep
+    set_context(context)
+    register_pages()
+    try:
+        await user.open("/")
+        await user.should_see("Lemonade healthy")
+        await settle()
+        module.live.start("job-chat", "Write the report", "Nightly job").model = "Fake-Chat"
+        await asyncio.sleep(1.8)  # the page looks at the running jobs every second and a half
+
+        assert {"type": "state", "value": "thinking"} in messages
+
+        messages.clear()
+        module.live.end("job-chat")
+        await asyncio.sleep(1.8)
+
+        assert {"type": "state", "value": "idle"} in messages
+    finally:
+        set_context(None)

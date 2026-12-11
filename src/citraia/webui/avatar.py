@@ -118,6 +118,7 @@ class AvatarBrain:
         self.state: AvatarState = "idle"
         self.mood: Mood = "neutral"
         self.busy = False  # a reply is being worked on
+        self.job_active = False  # a scheduled job is running (its work is not a reply on this page)
         self.model_ready = (
             True  # a chat model is loaded (unknown counts as yes until a check says otherwise)
         )
@@ -188,11 +189,31 @@ class AvatarBrain:
         self._send({"type": "textStop"})
         self._set_state("idle")
 
+    def job_running(self, running: bool) -> None:
+        """A scheduled job is running (or has just ended). Called every second or so by the page.
+
+        The work of a job never passes through this page's own replies, so without this the avatar slept through it:
+        it saw no key presses and no reply, and a job only loads its model when it starts, so even the "model ready"
+        check said nothing. While a job runs the avatar is awake and thinking, and the job counts as activity, so it
+        does not doze off in the middle of one. When the job ends it goes back to idle and the quiet time starts again.
+        """
+        if running:
+            self._touch()
+            if not self.job_active:
+                self.job_active = True
+                if not self.busy and self.state in ("sleep", "idle", "listening"):
+                    self._set_state("thinking")
+        elif self.job_active:
+            self.job_active = False
+            self._touch()
+            if not self.busy and self.state == "thinking":
+                self._set_state("idle")
+
     def set_model_ready(self, ready: bool) -> None:
         """Whether a chat model is loaded: with none, the avatar sleeps."""
         self.model_ready = ready
-        if self.busy:
-            return  # sending a message loads the model; the reply decides the state
+        if self.busy or self.job_active:
+            return  # sending a message (or starting a job) loads the model; the work decides the state
         if not ready:
             self._set_state("sleep")
         elif self.state == "sleep" and not self._sleepy():
@@ -212,7 +233,16 @@ class AvatarBrain:
             self._set_state("idle")
         if self.mood != "neutral" and now >= self._mood_until:
             self._set_mood("neutral")
-        if not self.busy and self.state == "idle" and (not self.model_ready or self._sleepy()):
+        if self.job_active and not self.busy and self.state == "idle":
+            self._set_state(
+                "thinking"
+            )  # back from listening or a mood while the job is still going
+        if (
+            not self.busy
+            and not self.job_active
+            and self.state == "idle"
+            and (not self.model_ready or self._sleepy())
+        ):
             self._set_state("sleep")
 
     def flush(self) -> None:

@@ -582,6 +582,7 @@ class ChatPage:
         if self._gone():
             return
         runs = self._running_jobs()
+        self.avatar.brain.job_running(bool(runs))  # a job is work too: wake the avatar for it
         if not runs:
             self.job_note.set_visibility(False)
             return

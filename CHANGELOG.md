@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.16 - 11-12-2026
+
+### Fixed
+
+- **The avatar slept through scheduled jobs.** It reacted only to chats you send from the page: key presses, replies and tool steps. A scheduled job works away in the background without any of those, so an avatar that had dozed off stayed asleep for the whole run (and one that was awake fell asleep in the middle of a long one). Now it wakes when a job starts, thinks while the job runs (even while the job is still loading its model), counts the job as activity so it does not doze off, and goes back to idle when the job ends. A reply you are writing on the page still takes priority.
+
 ## 0.3.15 - 06-12-2026
 
 ### Changed

@@ -247,3 +247,71 @@ def test_an_old_settings_file_with_a_cat_still_loads_and_new_ones_default_to_cit
 
     assert UiSettings().avatar_cat == "citron" and UiSettings().avatar_style == "solid"
     assert UiSettings.model_validate({"avatar_cat": "genie"}).avatar_cat == "genie"
+
+
+# --- scheduled jobs --------------------------------------------------------------------------------------------------
+
+
+def test_a_running_job_wakes_a_sleeping_avatar_and_it_thinks_until_the_job_ends():
+    cat, sent, clock = brain()
+    clock.now += SLEEP_AFTER_SECONDS + 1
+    cat.tick()
+    assert cat.state == "sleep"
+
+    cat.job_running(True)
+    assert cat.state == "thinking"
+
+    clock.now += SLEEP_AFTER_SECONDS * 3  # a long job: no doze-off in the middle of it
+    cat.job_running(True)
+    cat.tick()
+    assert cat.state == "thinking"
+
+    cat.job_running(False)
+    assert cat.state == "idle"
+    assert states(sent) == ["sleep", "thinking", "idle"]
+
+
+def test_the_model_check_does_not_put_a_job_to_sleep_while_it_loads_its_model():
+    cat, _, _ = brain()
+    cat.job_running(True)
+
+    cat.set_model_ready(False)  # the job has not loaded its model yet
+    cat.tick()
+
+    assert cat.state == "thinking"
+
+
+def test_a_job_that_ends_starts_a_fresh_quiet_spell_so_the_avatar_stays_awake_for_a_while():
+    cat, _, clock = brain()
+    clock.now += SLEEP_AFTER_SECONDS - 10
+    cat.job_running(True)
+    clock.now += 600
+    cat.job_running(False)
+    cat.tick()
+
+    assert cat.state == "idle"
+    clock.now += SLEEP_AFTER_SECONDS + 1
+    cat.tick()
+    assert cat.state == "sleep"
+
+
+def test_a_job_does_not_interrupt_a_reply_being_written_on_the_page():
+    cat, _, _ = brain()
+    cat.turn_started()
+    cat.on_event(TextDelta("hello"))
+
+    cat.job_running(True)
+
+    assert cat.state == "speaking"
+
+
+def test_typing_during_a_job_listens_and_then_goes_back_to_thinking():
+    cat, _, clock = brain()
+    cat.job_running(True)
+    cat.typing()
+    assert cat.state == "listening"
+
+    clock.now += LISTEN_SECONDS + 0.1
+    cat.tick()
+
+    assert cat.state == "thinking"

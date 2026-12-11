@@ -15,7 +15,7 @@ It is a chat with an assistant that can *do* things. It streams its answers and 
 through MCP), remembers lasting facts about you, answers from your own documents, and runs saved jobs on a schedule. Each of those is a switchable module, and every one of them asks
 before it does anything that changes something.
 
-An animated holographic avatar keeps you company while it works: it listens while you type, thinks while the model works or a tool runs, speaks as the reply arrives, and dozes off when nothing is happening. Pick one of six lemons (Citron, Agent Zest, Mr Peel, Inspector Rind, Lemotron and Lemi) or one of three cats (Genie, Jess and Sid), drawn solid or as a wireframe; a solid avatar fades to a wireframe while it sleeps.
+An animated holographic avatar keeps you company while it works: it listens while you type, thinks while the model works, a tool runs or a scheduled job is running, speaks as the reply arrives, and dozes off when nothing is happening. Pick one of six lemons (Citron, Agent Zest, Mr Peel, Inspector Rind, Lemotron and Lemi) or one of three cats (Genie, Jess and Sid), drawn solid or as a wireframe; a solid avatar fades to a wireframe while it sleeps.
 
 ![The six lemons, Citron listening, thinking, speaking and asleep, and the three cats](screenshots/avatar.png)
 
