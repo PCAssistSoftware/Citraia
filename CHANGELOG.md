@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.20 - 11-12-2026
+
+### Fixed
+
+- **The plan tool says how long a plan may be.** The checklist tool refuses more than 12 steps, but its text to the model never mentioned the limit, so a model that wrote a 19-step plan was turned away and had to send it again. The tool's description now says at most 12 steps and to join small steps together.
+
 ## 0.3.19 - 11-12-2026
 
 ### Added

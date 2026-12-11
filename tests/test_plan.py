@@ -244,3 +244,14 @@ async def test_the_stats_panel_shows_the_plan_the_assistant_wrote(user: User, tm
         await user.should_see("Compare the figures")
     finally:
         set_context(None)
+
+
+def test_the_tool_tells_the_model_the_most_steps_it_may_send():
+    from citraia.modules.plan import MAX_STEPS
+
+    (tool,) = PlanModule(Settings()).get_tools()
+
+    assert f"{MAX_STEPS} steps or fewer" in tool.description
+    assert (
+        str(MAX_STEPS) == "12"
+    )  # the wording in the tool's text says 12, so the two must change together

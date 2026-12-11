@@ -109,10 +109,10 @@ class PlanModule(Module):
         return [tool_from_function(self.update_plan, name=PLAN_TOOL)]
 
     def update_plan(self, steps: list[str], done: tuple[int, ...] = (), current: int = 0) -> str:
-        """Write down, or update, your plan for a task that needs several steps and tools. Use it only when there really are several steps, not for a simple question. Send the whole plan every time.
+        """Write down, or update, your plan for a task that needs several steps and tools. Use it only when there really are several steps, not for a simple question. Send the whole plan every time. Keep it to 12 steps or fewer: join small steps together (several searches or pages of one kind are one step).
 
         Args:
-            steps: Every step of the plan, in order, each a short sentence.
+            steps: Every step of the plan, in order, each a short sentence. At most 12.
             done: The numbers (counting from 1) of the steps that are finished.
             current: The number of the step you are working on now, or 0 if none.
         """
