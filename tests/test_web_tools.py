@@ -807,3 +807,38 @@ async def test_a_page_longer_than_one_piece_is_read_on_to_the_end_through_read_m
     # every item arrived, once, in order: nothing was lost between the pieces
     found = [word for word in seen.replace("\n", " ").split() if word.startswith("item")]
     assert [w for w in found if w[4:].isdigit()] == [f"item{n:04d}" for n in range(1, 2001)]
+
+
+# --- a Jina prefix the model made up ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("https://r.jina.ai/https://example.com/page", "https://example.com/page"),
+        ("http://r.jina.ai/http://example.com", "http://example.com"),
+        ("  https://R.JINA.AI/https://example.com/x ", "https://example.com/x"),
+        ("https://example.com/page", "https://example.com/page"),
+        ("https://r.jina.ai/about", "https://r.jina.ai/about"),  # not a wrapped address: left alone
+    ],
+)
+def test_a_jina_reader_prefix_is_taken_off_an_address(given: str, expected: str):
+    from citraia.modules.web_reader import unwrap_reader_url
+
+    assert unwrap_reader_url(given) == expected
+
+
+async def test_read_webpage_sends_the_real_address_to_the_chosen_service():
+    sent: list[dict] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return json_response({"results": [{"url": "u", "raw_content": "the page"}]})
+
+    module = WebReaderModule(
+        settings_with(engine="Tavily", tavily_api_key="t"), transport=httpx.MockTransport(handle)
+    )
+
+    await module.read_webpage("https://r.jina.ai/https://example.com/air-dates")
+
+    assert sent[0]["urls"] == "https://example.com/air-dates"

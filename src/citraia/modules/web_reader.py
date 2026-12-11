@@ -34,6 +34,22 @@ from citraia.security import sanitize_untrusted
 BOILERPLATE_TAGS = frozenset({"nav", "footer", "header"})
 
 
+# A model that knows Jina's reader sometimes writes the page's address as ``https://r.jina.ai/<address>`` whatever
+# service is set up. Another service rejects that as an invalid address, and the direct fetch would read Jina's page
+# instead of the real one, so the prefix is taken off and the real address is used.
+READER_PREFIXES = ("https://r.jina.ai/", "http://r.jina.ai/")
+
+
+def unwrap_reader_url(url: str) -> str:
+    """The page's own address, without a ``r.jina.ai/`` prefix the model may have put in front of it."""
+    cleaned = url.strip()
+    for prefix in READER_PREFIXES:
+        rest = cleaned[len(prefix) :]
+        if cleaned.lower().startswith(prefix) and rest.lower().startswith(("http://", "https://")):
+            return rest
+    return cleaned
+
+
 def _label(url: str, via: str = "") -> str:
     where = f" via {via}" if via else ""
     return (
@@ -74,6 +90,7 @@ class WebReaderModule(Module):
         Args:
             url: The full address of the page, starting with http:// or https://.
         """
+        url = unwrap_reader_url(url)
         config = self.settings.modules.web_search
         match config.engine:
             case "Jina":

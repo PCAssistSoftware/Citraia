@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.18 - 11-12-2026
+
+### Fixed
+
+- **A page address wrapped in `r.jina.ai/` is unwrapped.** A model that knows Jina's reader sometimes asks `read_webpage` for `https://r.jina.ai/https://example.com/page` even when another service is set up. Tavily answered "Invalid URL format" (so the failure looked like a Tavily problem), and the direct fetch would have read Jina's page instead of the real one. The page reader now takes the prefix off and reads the real address with the service you chose.
+
 ## 0.3.17 - 11-12-2026
 
 ### Added
