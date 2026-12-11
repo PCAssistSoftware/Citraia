@@ -1045,3 +1045,63 @@ async def test_the_stop_button_ends_the_running_job_and_records_it_as_stopped():
     assert stored is not None and stored.last_status == "stopped" and stored.running_since is None
     assert module.last_outcome is not None and module.last_outcome[1].status == "stopped"
     assert module.stop_job(job.id) is False  # and nothing is left to stop
+
+
+# --- the run's own log ---------------------------------------------------------------------------------------------------
+
+
+async def test_a_run_writes_what_it_did_to_the_log(caplog: pytest.LogCaptureFixture):
+    caplog.set_level("INFO", logger="citraia.modules.scheduler.runner")
+    runner, _, _ = make_runner(FakeLemonade(reply("Here is your digest.")))
+
+    await runner.run(a_job(make_repo()))
+
+    text = caplog.text
+    assert "Job 'Weekly digest' started" in text
+    assert "using model" in text and "time limit" in text
+    assert "the model answered" in text
+    assert "Job 'Weekly digest' ended as ok" in text
+
+
+def test_the_run_log_says_what_a_stuck_run_is_waiting_for():
+    from citraia.chats.conversation import ToolFinished, ToolStarted
+    from citraia.lemonade.events import ReasoningDelta, ToolCall
+    from citraia.modules.scheduler.runner import RunLog
+    from citraia.modules.tool import ToolResult
+
+    now = [100.0]
+    record = RunLog("TV", clock=lambda: now[0])
+    call = ToolCall("1", "read_webpage", '{"url": "https://example.com"}')
+
+    now[0] += 30
+    record(ReasoningDelta("thinking " * 10))
+    assert "waiting for the model for 30 s" in record.beat_text()
+    assert "90 characters of thinking" in record.beat_text()
+
+    record(ToolStarted(call))
+    now[0] += 500
+    assert "waiting for tool read_webpage for 500 s" in record.beat_text()
+    assert "after 530 s" in record.beat_text() or "still running after 530 s" in record.beat_text()
+
+    record(ToolFinished(call, ToolResult("ok", False), 500.0))
+    assert "waiting for the model for 0 s" in record.beat_text()
+
+
+async def test_the_heartbeat_is_logged_while_a_run_is_slow(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+):
+    from citraia.modules.scheduler import runner as runner_module
+
+    monkeypatch.setattr(runner_module.RunLog, "BEAT_SECONDS", 0.05)
+    caplog.set_level("INFO", logger="citraia.modules.scheduler.runner")
+    client = SlowLemonade()
+    runner, _, _ = make_runner(client)
+    task = asyncio.create_task(runner.run(a_job(make_repo())))
+    await client.started.wait()
+    await asyncio.sleep(0.2)
+
+    client.go.set()
+    await task
+
+    assert "is still running after" in caplog.text
+    assert "waiting for the model" in caplog.text

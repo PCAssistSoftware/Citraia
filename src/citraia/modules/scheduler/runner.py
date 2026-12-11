@@ -40,6 +40,13 @@ from typing import TYPE_CHECKING, Any
 
 from citraia.config import Settings
 from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.events import (
+    Finished,
+    PromptProgress,
+    ReasoningDelta,
+    TextDelta,
+    ToolCallsRequested,
+)
 from citraia.lemonade.selection import ModelSelectionError, pick_chat_model
 from citraia.modules.plan import PLAN_TOOL
 from citraia.modules.registry import ModuleRegistry
@@ -59,6 +66,99 @@ RUNNING_TAG = (
     "running"  # on a run's chat while it is still going, so the chat list shows it at once
 )
 ATTEMPTS = 2  # a model sometimes answers with nothing at all; one more try is usually enough
+
+
+class RunLog:
+    """Writes what a scheduled run is doing to the app's log, so a run that seems stuck can be explained afterwards.
+
+    Nobody watches a job, and Lemonade's own log says nothing while a model is busy with one long request, so when a
+    run takes far longer than it should the only way to know where the time went is a record kept here: when the
+    model was asked, how long a prompt took to process, which tools ran and for how long, and, every so often, what
+    the run is waiting for right now ("the model" or "tool web_search") and for how long.
+
+    It is the ``on_event`` callback of the conversation (it also passes every event on to the page that is watching),
+    and ``heartbeat`` runs beside the job as a small task.
+    """
+
+    BEAT_SECONDS = 120.0
+
+    def __init__(self, name: str, clock: Callable[[], float] = time.monotonic) -> None:
+        self._name = name
+        self._clock = clock
+        self._started = clock()
+        self._waiting_on = "the model"
+        self._waiting_since = self._started
+        self._reasoning = 0  # characters the model has thought, and written, since the last beat
+        self._text = 0
+        self._last_percent = -1
+
+    def __call__(self, event: object) -> None:
+        # Imported here, not at the top of the file: the circular import described above.
+        from citraia.chats.conversation import ToolFinished, ToolStarted
+
+        match event:
+            case PromptProgress():
+                percent = event.percent
+                if percent is not None and percent // 25 != self._last_percent // 25:
+                    logger.info(
+                        "Job %r: the model is reading the prompt, %d%% done", self._name, percent
+                    )
+                self._last_percent = -1 if percent is None else percent
+            case ReasoningDelta():
+                self._reasoning += len(event.text)
+            case TextDelta():
+                self._text += len(event.text)
+            case Finished():
+                stats = event.stats
+                logger.info(
+                    "Job %r: the model answered (%d tokens in, %d out, %.1f tok/s, first token after %.1f s, ended: %s)",
+                    self._name,
+                    stats.input_tokens,
+                    stats.output_tokens,
+                    stats.tokens_per_second,
+                    stats.time_to_first_token,
+                    event.finish_reason or "?",
+                )
+            case ToolStarted(call=call):
+                self._wait_for(f"tool {call.name}")
+                logger.info(
+                    "Job %r: tool %s started with %s", self._name, call.name, call.arguments[:200]
+                )
+            case ToolFinished(call=call, result=result, seconds=seconds):
+                logger.info(
+                    "Job %r: tool %s %s after %.1f s",
+                    self._name,
+                    call.name,
+                    "failed" if result.is_error else "finished",
+                    seconds,
+                )
+                self._wait_for("the model")
+            case ToolCallsRequested():
+                logger.info(
+                    "Job %r: the model asked for %s",
+                    self._name,
+                    ", ".join(c.name for c in event.calls),
+                )
+
+    def _wait_for(self, what: str) -> None:
+        self._waiting_on = what
+        self._waiting_since = self._clock()
+
+    def beat_text(self) -> str:
+        now = self._clock()
+        return (
+            f"Job {self._name!r} is still running after {now - self._started:.0f} s: waiting for "
+            f"{self._waiting_on} for {now - self._waiting_since:.0f} s "
+            f"(since the last note the model wrote {self._reasoning:,} characters of thinking and "
+            f"{self._text:,} of answer)"
+        )
+
+    async def heartbeat(self) -> None:
+        """Every ``BEAT_SECONDS``, say what the run is waiting for. Runs until cancelled."""
+        while True:
+            await asyncio.sleep(self.BEAT_SECONDS)
+            logger.info(self.beat_text())
+            self._reasoning = self._text = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +223,7 @@ class JobRunner:
         self._chats.add_tag(session.id, RUNNING_TAG)
         self.live.start(session.id, job.prompt, job.name)
         started = time.monotonic()
+        logger.info("Job %r started", job.name)
         try:
             try:
                 outcome = await self._execute(job, session)
@@ -130,6 +231,7 @@ class JobRunner:
                 self._add_note(job, session, "This run was stopped before it finished.")
                 outcome = JobOutcome("stopped", session.id, "Stopped.")
             seconds = time.monotonic() - started
+            logger.info("Job %r ended as %s after %.0f s", job.name, outcome.status, seconds)
             ended = self._clock().astimezone()
             self._chats.add_message(
                 session.id,
@@ -184,27 +286,42 @@ class JobRunner:
 
             reply = None
             continues = 0
-            async with asyncio.timeout(config.job_timeout_seconds):
-                for _ in range(ATTEMPTS):
-                    live = self.live.get(session.id)
-                    reply = await conversation.send(job.prompt, live.publish if live else None)
-                    if reply.text:
-                        break
-                # A reply that stopped at the output limit is carried on, so a long report arrives whole.
-                while (
-                    reply is not None
-                    and reply.text
-                    and reply.finish_reason == "length"
-                    and continues < config.max_continuations
-                ):
-                    continues += 1
-                    live = self.live.get(session.id)
-                    follow = await conversation.send(
-                        CONTINUE_PROMPT, live.publish if live else None
-                    )
-                    if not follow.text:  # it used the whole limit thinking again: nothing to add
-                        break
-                    reply = follow
+            record = RunLog(job.name)
+            logger.info(
+                "Job %r: using model %s (time limit %.0f minutes)",
+                job.name,
+                model,
+                config.job_timeout_seconds / 60,
+            )
+            beat = asyncio.create_task(record.heartbeat())
+
+            def watch(event: object) -> None:
+                record(event)
+                if live_run := self.live.get(session.id):
+                    live_run.publish(event)
+
+            try:
+                async with asyncio.timeout(config.job_timeout_seconds):
+                    for _ in range(ATTEMPTS):
+                        reply = await conversation.send(job.prompt, watch)
+                        if reply.text:
+                            break
+                    # A reply that stopped at the output limit is carried on, so a long report arrives whole.
+                    while (
+                        reply is not None
+                        and reply.text
+                        and reply.finish_reason == "length"
+                        and continues < config.max_continuations
+                    ):
+                        continues += 1
+                        follow = await conversation.send(CONTINUE_PROMPT, watch)
+                        if (
+                            not follow.text
+                        ):  # it used the whole limit thinking again: nothing to add
+                            break
+                        reply = follow
+            finally:
+                beat.cancel()
             await conversation.drain(60)  # let background learning (memory) finish
             if reply is None or not reply.text:
                 return self._failure(job, session, "The model produced no answer.")

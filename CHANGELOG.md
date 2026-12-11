@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.17 - 11-12-2026
+
+### Added
+
+- **The log now shows what a scheduled run is doing.** A job runs unwatched, and Lemonade's own log says nothing while a model works on one long request, so a run that took far too long could not be explained afterwards. `logs/citraia.log` now has a line when a run starts (with its model and time limit), when the model has read its prompt (in quarters), when it answers (tokens, speed, how it ended), each tool when it starts and when it ends (with how long it took), and when the run ends. Every two minutes while a run is going it also says what it is waiting for ("the model" or "tool read_webpage") and for how long, so a run that is stuck on one tool can be told apart from a model that is thinking for a long time.
+
 ## 0.3.16 - 11-12-2026
 
 ### Fixed
