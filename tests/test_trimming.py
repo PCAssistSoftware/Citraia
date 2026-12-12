@@ -148,8 +148,9 @@ def calls_for(tool: str, call_id: str) -> list:
     from citraia.lemonade import Finished, ToolCallsRequested
     from citraia.lemonade.events import RequestStats
 
+    # A different argument each time: a job that repeats a call exactly is stopped, which is not what this tests.
     return [
-        ToolCallsRequested((ToolCall(call_id, tool, "{}"),)),
+        ToolCallsRequested((ToolCall(call_id, tool, json.dumps({"page": call_id})),)),
         Finished(RequestStats(), "tool_calls"),
     ]
 

@@ -187,6 +187,40 @@ CONTINUE_PROMPT = (
 )
 
 
+# A tool call with exactly the same arguments is run at most this many times for one message (scheduled jobs only).
+# Calls that failed do not count, so a retry after an error is always allowed.
+MAX_SAME_CALLS = 2
+# After this many rounds in a row in which every call was a repeat, tools are switched off so the model has to answer.
+MAX_REPEAT_ROUNDS = 3
+
+REPEAT_REFUSAL = (
+    "You have already made this exact call and got the same result, so it was not run again. Do not repeat it. "
+    "Use what you already have, or try something different."
+)
+
+_WRAP_UP = (
+    " Write your final answer now, using what you have already found. If something could not be found, say so "
+    "in the answer."
+)
+LAST_ROUND_NOTICE = (
+    "[Notice] You have used all the tool steps allowed for this message, so no tools are available now."
+    + _WRAP_UP
+)
+REPEAT_NOTICE = (
+    "[Notice] You keep making the same tool calls and getting the same results, so tools have been switched off."
+    + _WRAP_UP
+)
+
+
+def call_key(call: ToolCall) -> tuple[str, str]:
+    """A tool name plus its arguments in a fixed form, so the same call written two ways counts as one."""
+    try:
+        arguments = json.dumps(json.loads(call.arguments), sort_keys=True)
+    except json.JSONDecodeError:
+        arguments = call.arguments
+    return call.name, arguments
+
+
 @dataclass(frozen=True, slots=True)
 class Reply:
     """Everything one reply produced."""
@@ -305,6 +339,9 @@ class Conversation:
         # system prompt, so the server's cache of the prompt stays valid). The front ends switch it on.
         self.time_awareness = False
         self.max_rounds = max_rounds  # requests allowed for one message; the last one gets no tools
+        # Scheduled jobs switch this on: nobody is there to say "stop repeating yourself", so a call made again with
+        # the same arguments is refused (see MAX_SAME_CALLS), and a model that keeps doing it loses its tools.
+        self.stop_repeated_calls = False
         self.compaction_percent = compaction_percent  # 0 = never compact
         self.compaction_keep_turns = compaction_keep_turns
         self.context_window = context_window  # the model's limit in tokens; set by the front end
@@ -476,6 +513,11 @@ class Conversation:
         overflow_retried = (
             False  # a too-long request is retried once, after summarising the older messages
         )
+        call_counts: dict[
+            tuple[str, str], int
+        ] = {}  # how often each exact call has run in this message
+        repeat_rounds = 0  # rounds in a row in which every call was a repeat
+        notice_sent = False
 
         try:
             for round_number in range(1, max(1, self.max_rounds) + 1):
@@ -487,7 +529,20 @@ class Conversation:
                 stalled = (
                     plan_only_rounds >= MAX_PLAN_ONLY_ROUNDS
                 )  # only editing the plan: make it answer
-                offered = [] if stalled or round_number >= self.max_rounds else self._tool_schemas()
+                repeating = repeat_rounds >= MAX_REPEAT_ROUNDS
+                last_round = round_number >= self.max_rounds
+                offered = [] if stalled or repeating or last_round else self._tool_schemas()
+                # Withholding the tools is not enough on its own: a model in a loop carries on asking for them. Say why
+                # they are gone and what to do (once; round 1 has no tools to lose, so it gets no notice).
+                if (
+                    (repeating or (last_round and round_number > 1))
+                    and self.tools is not None
+                    and not notice_sent
+                ):
+                    notice_sent = True
+                    notice = REPEAT_NOTICE if repeating else LAST_ROUND_NOTICE
+                    self.history.append({"role": "user", "content": notice})
+                    pending.append(_Pending("user", notice))
 
                 limits = {"max_tokens": self.max_output_tokens} if self.max_output_tokens else {}
                 while True:
@@ -561,7 +616,7 @@ class Conversation:
                     pending.append(_Pending("user", reminder))
                     continue
 
-                if not calls or self.tools is None or round_number >= self.max_rounds:
+                if not calls or self.tools is None or last_round or repeating:
                     reply = Reply(
                         text=round_text,
                         reasoning=round_thinking,
@@ -588,8 +643,18 @@ class Conversation:
                         tool_calls=calls,
                     )
                 )
+                repeats = 0
                 for call in calls:
-                    result = await self._run_tool(call, on_event)
+                    key = call_key(call)
+                    repeated = (
+                        self.stop_repeated_calls and call_counts.get(key, 0) >= MAX_SAME_CALLS
+                    )
+                    repeats += repeated
+                    result = await self._run_tool(
+                        call, on_event, refuse=REPEAT_REFUSAL if repeated else None
+                    )
+                    if not repeated and not result.is_error:
+                        call_counts[key] = call_counts.get(key, 0) + 1
                     if call.name == PLAN_TOOL and not result.is_error:
                         self.plan = plan_from_arguments(call.arguments) or self.plan
                     self.history.append(
@@ -606,6 +671,7 @@ class Conversation:
                 plan_only_rounds = (
                     plan_only_rounds + 1 if all(c.name == PLAN_TOOL for c in calls) else 0
                 )
+                repeat_rounds = repeat_rounds + 1 if repeats == len(calls) else 0
                 # A message sent while the tools ran goes to the model now, before its next request.
                 if self._steering:
                     notes, self._steering = self._steering, []
@@ -812,12 +878,17 @@ class Conversation:
     def _tool_schemas(self) -> list[dict[str, Any]]:
         return self.tools.schemas() if self.tools is not None else []
 
-    async def _run_tool(self, call: ToolCall, on_event: EventHandler | None) -> ToolResult:
+    async def _run_tool(
+        self, call: ToolCall, on_event: EventHandler | None, *, refuse: str | None = None
+    ) -> ToolResult:
+        """Run one tool call. ``refuse`` is a message to send back instead of running it (a repeated call)."""
         if on_event is not None:
             on_event(ToolStarted(call))
         started = time.monotonic()
         assert self.tools is not None
-        if self.tools.requires_approval(call) and not await self._is_allowed(call):
+        if refuse is not None:
+            result = ToolResult(refuse, True)
+        elif self.tools.requires_approval(call) and not await self._is_allowed(call):
             result = ToolResult(
                 "The user did not allow this tool to run. Do not try it again; tell the user what you "
                 "wanted to do and ask how they would like to proceed.",

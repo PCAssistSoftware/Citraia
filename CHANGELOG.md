@@ -2,6 +2,17 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.22 - 12-12-2026
+
+### Added
+
+- **A scheduled job can no longer loop on the same tool call.** One model, in a real run, asked for the same two web searches over and over, got the same results each time, and carried on until it used all 100 tool rounds without ever writing its report. Now a job may make the same call (same tool, same arguments) twice; a third time is not run, and the model is told it already has that result and should use it or try something different. A call that failed does not count, so trying again after an error is always allowed, and each new message starts the count again. If a model keeps going after that (three rounds in a row of nothing but repeats), its tools are switched off and it is told to write its answer from what it has found. Ordinary chats are not affected: only scheduled jobs are stopped from repeating.
+- **The last tool round now says why the tools are gone.** On the final allowed round the model is sent no tools, but a model that was stuck simply asked for them again. It is now told it has used all its tool steps and to write its final answer from what it found. This applies to chats as well as jobs.
+
+### Fixed
+
+- **A job whose model never stopped asking for tools said "The model produced no answer."** The run's note now says the model kept calling tools and never wrote an answer.
+
 ## 0.3.21 - 11-12-2026
 
 ### Added

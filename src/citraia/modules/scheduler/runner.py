@@ -284,6 +284,8 @@ class JobRunner:
             )
             conversation.max_output_tokens = config.max_output_tokens
             conversation.trim_over_tokens = config.trim_over_tokens
+            # Nobody is watching a job, so a model that repeats the same call is stopped rather than left to loop.
+            conversation.stop_repeated_calls = True
             # Nobody is watching a job, so a plan the model wrote is held to: it is sent back to unfinished steps.
             conversation.enforce_plan = self._plan_enabled()
             conversation.session = (
@@ -334,6 +336,13 @@ class JobRunner:
                 beat.cancel()
             await conversation.drain(60)  # let background learning (memory) finish
             if reply is None or not reply.text:
+                if reply is not None and reply.finish_reason == "tool_calls":
+                    # It was still asking for tools when its last request ended, so it never got to write anything.
+                    return self._failure(
+                        job,
+                        session,
+                        "The model kept calling tools and never wrote an answer, even when told to.",
+                    )
                 return self._failure(job, session, "The model produced no answer.")
 
             self._chats.rename_session(session.id, job.name)
