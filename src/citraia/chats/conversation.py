@@ -597,7 +597,9 @@ class Conversation:
                     and self.plan is not None
                     and not self.plan.complete
                     and self.plan_nudges < MAX_PLAN_NUDGES
-                    and round_number < self.max_rounds
+                    # Not when the tools were withheld this round: the reminder tells it to call the plan tool, it
+                    # cannot, and what it wrote (its report, most likely) would be lost with the failed run.
+                    and not (stalled or repeating or last_round)
                 ):
                     # It tried to finish with steps of its own plan still open: keep what it said, remind it.
                     self.plan_nudges += 1

@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.23 - 12-12-2026
+
+### Fixed
+
+- **A job's finished report was thrown away when its tools had been switched off.** A job is held to its own plan, so a model that stopped with plan steps still open was sent a reminder to carry on and call the plan tool. When the tools had just been switched off (after repeated calls, or on the last tool round) it could not, so it asked for a tool anyway, the run ended with no answer, and the report it had just written was lost. No plan reminder is sent in a round where the tools are withheld, so the report is kept.
+
 ## 0.3.22 - 12-12-2026
 
 ### Added

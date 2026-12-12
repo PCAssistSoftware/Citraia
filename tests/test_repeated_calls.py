@@ -16,6 +16,7 @@ from citraia.config import Settings
 from citraia.lemonade import ChatEvent, Finished, ToolCall, ToolCallsRequested
 from citraia.lemonade.events import RequestStats
 from citraia.modules import Module, ModuleRegistry, Tool
+from citraia.modules.plan import build_plan
 from citraia.modules.tool import ToolResult
 from citraia.storage import Database
 from tests.test_scheduler import FakeLemonade as SchedulerLemonade
@@ -170,6 +171,33 @@ async def test_a_model_that_asks_for_tools_even_when_they_are_withheld_gets_no_a
     assert [
         m for m in conversation.history if m["role"] != "system"
     ] == []  # nothing of the turn is kept
+
+
+async def test_a_report_written_once_the_tools_are_off_is_not_lost_to_a_plan_reminder():
+    # The plan still has open steps, but the tools are off, so a reminder to call the plan tool could only be ignored
+    # (the model asks for a tool it no longer has) and the whole run would end with no answer.
+    looping = [tool_round() for _ in range(MAX_SAME_CALLS + MAX_REPEAT_ROUNDS)]
+    streamer = RoundsStreamer(*looping, answer_round("The report."), tool_round())
+    conversation = conversation_for(streamer, job=True)
+    conversation.enforce_plan = True
+    conversation.plan = build_plan(["Search", "Write it up"], (1,), 2)
+
+    reply = await conversation.send("Look it up")
+
+    assert reply.text == "The report."
+    assert conversation.plan_nudges == 0
+    assert len(streamer.requests) == len(looping) + 1
+
+
+async def test_a_report_written_on_the_last_round_is_not_lost_to_a_plan_reminder():
+    streamer = RoundsStreamer(search_round("a"), search_round("b"), answer_round("The report."))
+    conversation = conversation_for(streamer, job=True, max_rounds=3)
+    conversation.enforce_plan = True
+    conversation.plan = build_plan(["Search", "Write it up"], (1,), 2)
+
+    reply = await conversation.send("Look it up")
+
+    assert reply.text == "The report." and conversation.plan_nudges == 0
 
 
 # --- the last round --------------------------------------------------------------------------------------------------
