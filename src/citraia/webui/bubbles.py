@@ -52,9 +52,14 @@ def format_time(moment: datetime) -> str:
     return moment.astimezone().strftime("%H:%M")
 
 
-def format_full_time(moment: datetime) -> str:
-    """``10/11/2026 14:05`` (day first, in the computer's own time zone): shown when the pointer rests on a bubble."""
-    return f"{moment.astimezone():%d/%m/%Y %H:%M}"
+def format_full_time(moment: datetime, *, seconds: bool = False) -> str:
+    """``10/11/2026 14:05`` (day first, in the computer's own time zone): shown when the pointer rests on a bubble.
+
+    ``seconds=True`` adds them (``14:05:09``), for a tool call, where a run of calls follows each other quickly.
+    """
+    return f"{moment.astimezone():%d/%m/%Y %H:%M}" + (
+        f":{moment.astimezone():%S}" if seconds else ""
+    )
 
 
 def format_date(moment: datetime) -> str:
@@ -203,6 +208,10 @@ class ToolPanel:
             ui.label("Result").classes("text-caption lr-muted q-mt-sm")
             self._result = ui.label("(waiting)").classes("lr-tool-text")
 
+    def set_time(self, moment: datetime) -> None:
+        """What the pointer shows when it rests on this call: when it ran (its own time, not the reply's)."""
+        self.root.props(f'title="{format_full_time(moment, seconds=True)}"')
+
     def finish(self, content: str, *, is_error: bool, seconds: float | None = None) -> None:
         self.is_running = False
         self.state = "failed" if is_error else "ok"
@@ -304,8 +313,11 @@ class AssistantBubble:
 
     # --- streaming ---------------------------------------------------------------------------------------
 
-    def on_event(self, event) -> None:
-        """Called for every event while the reply streams in."""
+    def on_event(self, event, at: datetime | None = None) -> None:
+        """Called for every event while the reply streams in.
+
+        ``at`` is when the event happened, for a page that replays events it opened late (the default is now).
+        """
         match event:
             case PromptProgress():
                 text = event.describe()
@@ -333,11 +345,12 @@ class AssistantBubble:
             case ToolStarted(call=call):
                 self._progress.set_visibility(False)
                 self._end_thinking()
-                self._add_panel(call)
+                self._add_panel(call).set_time(at or datetime.now(UTC))
                 ui.run_javascript("lrScrollDown(false)")
             case ToolFinished(call=call, result=result, seconds=seconds):
                 if panel := self._panels.get(call.id):
                     panel.finish(result.content, is_error=result.is_error, seconds=seconds)
+                    panel.set_time(at or datetime.now(UTC))
         now = time.monotonic()
         if now - self._last_paint >= REPAINT_INTERVAL:
             self._paint()
@@ -441,7 +454,7 @@ class AssistantBubble:
             self._thinking_label.text = f"Thought ({len(self._reasoning.split()):,} words)"
         self._paint()  # the text of this message, before the panels of the tools it called
         for call in message.tool_calls:
-            self._add_panel(call)
+            self._add_panel(call).set_time(message.created_at)
         self._show_stats(message.stats)
 
     def tool_chips(self) -> list[ToolChip]:
@@ -452,6 +465,7 @@ class AssistantBubble:
         """Fill in a tool panel from the stored tool message that answered it."""
         if panel := self._panels.get(message.tool_call_id or ""):
             panel.finish(message.content, is_error=message.tool_failed)
+            panel.set_time(message.created_at)  # when the call finished
 
     # --- internals ---------------------------------------------------------------------------------------
 
@@ -486,10 +500,11 @@ class AssistantBubble:
             self._active.delete()  # a block of nothing but blank lines would only leave a gap
         self._active = None
 
-    def _add_panel(self, call: ToolCall) -> None:
+    def _add_panel(self, call: ToolCall) -> ToolPanel:
         self._end_text()
         with self._flow:
-            self._panels[call.id] = ToolPanel(call)
+            panel = self._panels[call.id] = ToolPanel(call)
+        return panel
 
     def _paint(self) -> None:
         self._last_paint = time.monotonic()

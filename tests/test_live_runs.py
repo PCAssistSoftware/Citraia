@@ -151,8 +151,10 @@ async def test_a_page_opened_late_stamps_the_prompt_with_the_time_the_run_starte
         user.find(marker="chat-item").click()
 
         await user.should_see("Write the nightly report")
-        (first, *_) = user.find(kind=ui.chat_message).elements  # the prompt's bubble
-        assert first.props["stamp"] == format_time(live.started_at)  # not when you opened the chat
+        (yours,) = [
+            e for e in user.find(kind=ui.chat_message).elements if e.props.get("name") == "You"
+        ]  # the prompt's bubble (the elements come as a set, so pick it by name)
+        assert yours.props["stamp"] == format_time(live.started_at)  # not when you opened the chat
     finally:
         module.live.end(running.id)
         set_context(None)

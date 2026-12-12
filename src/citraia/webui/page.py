@@ -1334,7 +1334,7 @@ class ChatPage:
                 thinking_open=self.context.settings.ui.thinking_open_by_default
             )
             for event in list(live.events):
-                bubble.on_event(event)  # type: ignore[arg-type]
+                bubble.on_event(event, live.when(event))  # type: ignore[arg-type]
             bubble.repaint()
         ui.run_javascript("lrScrollDown(true)")
         self._show_followed_model(live.model)

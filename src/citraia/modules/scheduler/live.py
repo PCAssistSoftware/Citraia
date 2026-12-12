@@ -43,6 +43,9 @@ class LiveRun:
         )  # shown on the prompt, so opening the chat later does not restamp it
         self.model = ""  # the model the run uses; filled in once it has been chosen (a moment after the run starts)
         self.events: list[object] = []
+        self._times: dict[
+            int, datetime
+        ] = {}  # when each kept event (not the merged text) happened, by the event's id
         self.finished = False
         self._followers: dict[int, tuple[Callable[[object], None], Callable[[], None]]] = {}
         self._next_id = 0
@@ -56,6 +59,10 @@ class LiveRun:
             except Exception:  # the page may have been closed: nothing here may stop the job
                 logger.debug("A follower of a live run failed", exc_info=True)
 
+    def when(self, event: object) -> datetime | None:
+        """When an event happened, for those kept one by one (a page opened late replays them with these times)."""
+        return self._times.get(id(event))
+
     def _keep(self, event: object) -> None:
         last = self.events[-1] if self.events else None
         if isinstance(event, TextDelta | ReasoningDelta) and type(last) is type(event):
@@ -64,8 +71,11 @@ class LiveRun:
             self.events[-1] = event  # only the latest progress line matters
         else:
             self.events.append(event)
+            self._times[id(event)] = datetime.now(UTC)
         if len(self.events) > MAX_EVENTS:
             del self.events[: len(self.events) - TRIM_TO]
+            kept = {id(e) for e in self.events}
+            self._times = {key: when for key, when in self._times.items() if key in kept}
 
     def subscribe(
         self, on_event: Callable[[object], None], on_finished: Callable[[], None]

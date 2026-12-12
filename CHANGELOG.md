@@ -2,6 +2,16 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.25 - 12-12-2026
+
+### Added
+
+- **A scroll-to-bottom button.** When you scroll up in a long chat, a round button with a down arrow appears over the bottom of the chat; one click takes you back to the newest message, and it goes away again once you are there.
+
+### Fixed
+
+- **Every tool call showed the same time on hover.** The whole reply shared one time, so a tool that ran an hour into a job showed the time the reply began. Each tool call now shows when it ran, to the second, and a reply's messages keep the time each one happened instead of the moment the whole run was saved. Chats saved before this keep the times they were saved with.
+
 ## 0.3.24 - 12-12-2026
 
 ### Added

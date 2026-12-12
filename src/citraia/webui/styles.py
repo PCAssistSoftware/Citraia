@@ -183,6 +183,16 @@ body.lr-resizing { cursor: col-resize; user-select: none; }
 .lr-offline.lr-offline-on { display: flex; }
 .lr-offline-card { background: var(--lr-bar-bg); color: var(--lr-bar-fg); border-radius: 12px; padding: 28px 36px; max-width: 420px; }
 .lr-offline-card b { display: block; font-size: 1.25rem; margin-bottom: 8px; }
+
+/* the round button over the bottom of a long chat that has been scrolled up: it jumps back to the newest message */
+.lr-scroll-down {
+    position: fixed; transform: translateX(-50%); z-index: 1500; display: none; align-items: center;
+    justify-content: center; width: 2.5rem; height: 2.5rem; padding: 0; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgba(128, 128, 128, 0.45); background: var(--lr-bar-bg); color: var(--lr-bar-fg);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.lr-scroll-down.lr-scroll-down-on { display: flex; }
+.lr-scroll-down:hover { border-color: #2f6bff; color: #2f6bff; }
 """
     + BRAND_CSS
 )
@@ -236,6 +246,42 @@ window.lrScrollDown = function (force) {
         window.scrollTo({ top: document.documentElement.scrollHeight });
     }
 };
+// A round button over the bottom of the chat, shown while the page is scrolled well above the newest message.
+(function () {
+    function button() {
+        let b = document.getElementById('lr-scroll-down');
+        if (!b) {
+            b = document.createElement('button');
+            b.id = 'lr-scroll-down';
+            b.type = 'button';
+            b.className = 'lr-scroll-down';
+            b.title = 'Scroll to the latest message';
+            b.setAttribute('aria-label', 'Scroll to the latest message');
+            b.innerHTML = '<i class="q-icon material-icons">arrow_downward</i>';
+            b.addEventListener('click', function () {
+                window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+            });
+            document.body.appendChild(b);
+        }
+        return b;
+    }
+    function update() {
+        if (!document.body) return;
+        const away = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+        const b = button();
+        const footer = document.querySelector('.q-footer');
+        const column = document.querySelector('.lr-column');
+        b.style.bottom = ((footer ? footer.offsetHeight : 0) + 16) + 'px';
+        if (column) {  // centred over the chat, which moves when a side panel opens
+            const r = column.getBoundingClientRect();
+            b.style.left = (r.left + r.width / 2) + 'px';
+        }
+        b.classList.toggle('lr-scroll-down-on', away > 300);
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    setInterval(update, 500);  // the page also grows by itself while a reply streams in
+})();
 
 // NiceGUI shows a small "Connection lost" notice when the server goes away. A tab cannot close itself, so after the
 // server has been gone for a few seconds this puts a clear, full-page notice over the (now dead) page instead.

@@ -73,6 +73,10 @@ class ChatRepository:
         self._db = db
         self._clock = clock
 
+    def now(self) -> datetime:
+        """The repository's idea of the current time (tests replace the clock)."""
+        return self._clock()
+
     # --- chats ---------------------------------------------------------------------------------
 
     def create_session(
@@ -197,13 +201,15 @@ class ChatRepository:
         tool_call_id: str | None = None,
         tool_failed: bool = False,
         model: str | None = None,
+        created_at: datetime | None = None,
     ) -> StoredMessage:
         """Append a message to a chat and mark the chat as just-used.
 
         If this is the chat's first *user* message and the chat still has the default title, the title
         becomes a short version of the message. Doing that here means every front end gets it for free.
+        ``created_at`` is for a message that happened earlier than it is saved (a turn is written in one go).
         """
-        now = self._clock().isoformat()
+        now = (created_at or self._clock()).isoformat()
         stats_json = json.dumps(dataclasses.asdict(stats)) if stats else None
         tool_calls_json = (
             json.dumps([dataclasses.asdict(call) for call in tool_calls]) if tool_calls else None

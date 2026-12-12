@@ -201,7 +201,8 @@ These work with `citraia-web` (the web app) and `citraia` (the terminal chat). F
   model loads. Pick an image model and what you type is drawn as a picture
 - Statistics for each reply (tokens in and out, speed, time to first token) and for the chat, a **Lemonade server** card showing how busy the server is (processor, graphics and memory), a **context ring** beside the Send button (hover for the numbers) whose breakdown uses Lemonade's own tokenizer, and
   progress shown while a long prompt is read, and a **usage screen** (tokens and speed over time, per model and per tool, from every request the app has saved)
-- Hover over a message for the date and time it was sent
+- Hover over a message for the date and time it was sent, and over a tool call for the time it ran (to the second)
+- A round **scroll-to-bottom** button appears over a long chat when you have scrolled up, and takes you back to the newest message
 - **Attachments**: a picture for a vision model, or a PDF, Word, Excel, text or Markdown file to talk about
 - Each tool call is shown with its real outcome, and the actual error if it failed
 - The model always knows the real date and time

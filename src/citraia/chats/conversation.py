@@ -244,6 +244,9 @@ class _Pending:
     tool_calls: tuple[ToolCall, ...] = ()
     tool_call_id: str | None = None
     tool_failed: bool = False
+    at: datetime | None = (
+        None  # when it happened: a turn is saved in one go at the end, so each message keeps its own time
+    )
 
 
 def wire_tool_call(call: ToolCall) -> dict[str, Any]:
@@ -503,7 +506,7 @@ class Conversation:
         self._applied_steering = []
         turn_start = len(self.history)  # on failure, everything after this point is thrown away
         self.history.append({"role": "user", "content": wire_content(text, attachment)})
-        pending = [_Pending("user", stored_text(text, attachment))]
+        pending = [self._p("user", stored_text(text, attachment))]
         round_stats: list[RequestStats] = []
         reasoning: list[str] = []
         answer: list[str] = []
@@ -542,7 +545,7 @@ class Conversation:
                     notice_sent = True
                     notice = REPEAT_NOTICE if repeating else LAST_ROUND_NOTICE
                     self.history.append({"role": "user", "content": notice})
-                    pending.append(_Pending("user", notice))
+                    pending.append(self._p("user", notice))
 
                 limits = {"max_tokens": self.max_output_tokens} if self.max_output_tokens else {}
                 while True:
@@ -606,7 +609,7 @@ class Conversation:
                     if round_text:
                         self.history.append({"role": "assistant", "content": round_text})
                         pending.append(
-                            _Pending(
+                            self._p(
                                 "assistant",
                                 round_text,
                                 reasoning=round_thinking or None,
@@ -615,7 +618,7 @@ class Conversation:
                         )
                     reminder = plan_reminder(self.plan)
                     self.history.append({"role": "user", "content": reminder})
-                    pending.append(_Pending("user", reminder))
+                    pending.append(self._p("user", reminder))
                     continue
 
                 if not calls or self.tools is None or last_round or repeating:
@@ -637,7 +640,7 @@ class Conversation:
                     }
                 )
                 pending.append(
-                    _Pending(
+                    self._p(
                         "assistant",
                         round_text,
                         reasoning=round_thinking or None,
@@ -663,7 +666,7 @@ class Conversation:
                         {"role": "tool", "tool_call_id": call.id, "content": result.content}
                     )
                     pending.append(
-                        _Pending(
+                        self._p(
                             "tool",
                             result.content,
                             tool_call_id=call.id,
@@ -681,7 +684,7 @@ class Conversation:
                     self.history.append(
                         {"role": "user", "content": STEERING_PREFIX + steering_text}
                     )
-                    pending.append(_Pending("user", steering_text))
+                    pending.append(self._p("user", steering_text))
                     self._applied_steering.extend(notes)
                     if on_event is not None:
                         on_event(SteeringApplied(steering_text))
@@ -737,7 +740,7 @@ class Conversation:
         The chat is tagged ``image``, as such chats are everywhere else.
         """
         self.history.append({"role": "user", "content": prompt})
-        self._finish_turn([_Pending("user", prompt)], markdown, None, None)
+        self._finish_turn([self._p("user", prompt)], markdown, None, None)
         assert self.session is not None  # _finish_turn creates the chat if there was none yet
         self._repo.add_tag(self.session.id, "image")
         self.session = self._repo.get_session(self.session.id)
@@ -917,6 +920,10 @@ class Conversation:
             logger.warning("Tool approval failed", exc_info=True)
             return False
 
+    def _p(self, role: Role, content: str, **fields: Any) -> _Pending:
+        """A message of the turn, stamped with the moment it happened (not the moment the turn is saved)."""
+        return _Pending(role, content, at=self._repo.now(), **fields)
+
     def _finish_turn(
         self,
         pending: list[_Pending],
@@ -925,7 +932,7 @@ class Conversation:
         stats: RequestStats | None,
     ) -> None:
         """Add the final assistant message to the turn and write the whole turn to the database."""
-        pending.append(_Pending("assistant", text, reasoning=reasoning, stats=stats))
+        pending.append(self._p("assistant", text, reasoning=reasoning, stats=stats))
         self.history.append({"role": "assistant", "content": text})
         if self.session is None:
             self.session = self._repo.create_session()
@@ -942,6 +949,7 @@ class Conversation:
                 tool_call_id=message.tool_call_id,
                 tool_failed=message.tool_failed,
                 model=self.model if message.stats is not None else None,  # for the usage screen
+                created_at=message.at,
             )
         for tag in self._auto_tags(pending):
             self._repo.add_tag(self.session.id, tag)
