@@ -800,7 +800,11 @@ class Conversation:
         """Shorten old tool results once the conversation has grown past the limit (if one is set)."""
         if not self.trim_over_tokens or estimate_tokens(self.history) <= self.trim_over_tokens:
             return
-        done = trim_old_tool_results(self.history, self.trim_keep_rounds)
+        # Cut to about half the limit, not just under it: each cut makes the server read the conversation again, so
+        # the fewer of them the better.
+        done = trim_old_tool_results(
+            self.history, self.trim_keep_rounds, target_tokens=self.trim_over_tokens // 2
+        )
         if done.count and on_event is not None:
             on_event(HistoryTrimmed(done.count, done.tokens_before, done.tokens_after))
 

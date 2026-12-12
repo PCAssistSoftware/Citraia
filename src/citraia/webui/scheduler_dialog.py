@@ -307,8 +307,9 @@ def _limit_boxes(limits: SchedulerSettings, save: Callable[[], None]) -> None:
         hint="A long run sends the whole conversation to the model every round, which gets slower as pages pile up "
         "(minutes of reading before it answers). Once the conversation passes this size, the results of older tool "
         "calls are cut down to their first part in what the model is sent; the saved chat keeps them whole. The "
-        "newest rounds are kept in full, and the model is told to note down what it needs. 0 turns it off; a value "
-        "under 20,000 counts as 20,000. The default is 80,000.",
+        "newest rounds are kept in full, and the model is told to note down what it needs. Each time, it cuts down "
+        "to about half this size, so it happens rarely (every cut makes the server read the conversation again). "
+        "0 turns it off; a value under 20,000 counts as 20,000. The default is 80,000.",
     )
     ui.label("Changes apply from the next run and are saved at once.").classes(
         "text-caption lr-muted"

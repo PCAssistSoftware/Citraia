@@ -108,6 +108,37 @@ def test_nothing_is_cut_while_there_are_only_a_few_rounds_and_a_second_pass_chan
     assert again.count == 0 and again.tokens_before == again.tokens_after
 
 
+def test_with_a_target_it_cuts_deeper_than_the_default_until_the_target_is_reached():
+    plain = conversation_of(8)
+    trim_old_tool_results(plain)
+    kept_whole_by_default = sum(len(m["content"]) == len(BIG) for m in plain if m["role"] == "tool")
+    assert kept_whole_by_default == KEEP_ROUNDS
+
+    # The same conversation, asked to get down to about two rounds' worth: fewer rounds stay whole.
+    deep = conversation_of(8)
+    two_rounds = estimate_tokens([{"role": "tool", "content": BIG}]) * 2
+    done = trim_old_tool_results(deep, target_tokens=two_rounds)
+    whole = [i for i, m in enumerate(deep) if m["role"] == "tool" and len(m["content"]) == len(BIG)]
+    assert (
+        len(whole) == 1
+    )  # down to the newest round: two whole rounds were still more than the target
+    assert whole == [len(deep) - 1]
+    assert done.tokens_after <= two_rounds
+    assert done.count == 7
+
+
+def test_a_target_never_cuts_the_newest_round_and_does_nothing_when_already_small_enough():
+    messages = conversation_of(5)
+    trim_old_tool_results(
+        messages, target_tokens=1
+    )  # impossible target: still the newest round stays whole
+    tools = [m["content"] for m in messages if m["role"] == "tool"]
+    assert len(tools[-1]) == len(BIG) and all(MARK in text for text in tools[:-1])
+
+    small = conversation_of(5, result="y" * 1_000)  # results too short to be worth cutting
+    assert trim_old_tool_results(small, target_tokens=1).count == 0
+
+
 def test_the_size_estimate_counts_text_and_tool_arguments():
     assert estimate_tokens([{"role": "user", "content": "x" * 3500}]) == 1000
     assert (

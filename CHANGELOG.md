@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.26 - 12-12-2026
+
+### Changed
+
+- **Long scheduled runs shorten old tool results less often.** When a run passed the size limit, the older results were cut just enough to get back under it, so a few rounds later the limit was passed again and another cut followed. Every cut makes the model server read the whole conversation again, and in one long run that added up to about a quarter of the time. Now each cut goes down to about half of the limit (keeping fewer of the newest rounds whole if that is what it takes, but always the latest one), so the next cut is many rounds away. The saved chat still keeps every result whole.
+
 ## 0.3.25 - 12-12-2026
 
 ### Added

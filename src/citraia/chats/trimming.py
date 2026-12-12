@@ -11,6 +11,8 @@ result in full. Only what is sent to the model is shorter.
 
 It is done in one batch, not a little every round, because changing an old message makes the server read everything
 after it again: trimming one result per round would cost a re-read every round, trimming a lot rarely costs one.
+For the same reason each batch cuts well past the limit, down to about half of it (keeping fewer whole rounds if that
+is what it takes), so the next one is many rounds away and what the server has to read again is smaller.
 
 Python ideas used here:
 
@@ -64,33 +66,43 @@ def estimate_tokens(messages: list[dict[str, Any]]) -> int:
 
 
 def trim_old_tool_results(
-    messages: list[dict[str, Any]], keep_rounds: int = KEEP_ROUNDS
+    messages: list[dict[str, Any]],
+    keep_rounds: int = KEEP_ROUNDS,
+    target_tokens: int | None = None,
 ) -> Trimmed:
-    """Shorten, in place, every long tool result older than the newest ``keep_rounds`` rounds of tool calls."""
+    """Shorten, in place, every long tool result older than the newest ``keep_rounds`` rounds of tool calls.
+
+    With ``target_tokens`` it keeps going while the conversation is still bigger than that, keeping one round fewer
+    whole each time (never fewer than the newest one), so a batch leaves room to grow instead of just squeezing
+    under the limit and having to do it all again a few rounds later.
+    """
     before = estimate_tokens(messages)
     rounds = [
         i for i, m in enumerate(messages) if m.get("role") == "assistant" and m.get("tool_calls")
     ]
-    keep = max(1, keep_rounds)
-    if len(rounds) <= keep:
-        return Trimmed(0, before, before)
-    cutoff = rounds[-keep]  # everything from here on is recent
     count = 0
-    for i in range(cutoff):
-        message = messages[i]
-        content = message.get("content")
-        if (
-            message.get("role") != "tool"
-            or not isinstance(content, str)
-            or len(content) < MIN_TRIM_CHARS
-            or MARK in content[KEEP_CHARS:]
-        ):
-            continue
-        left_out = len(content) - KEEP_CHARS
-        messages[i] = {
-            **message,
-            "content": f"{content[:KEEP_CHARS]}\n\n{MARK} to keep the conversation small: "
-            f"{left_out:,} more characters left out. If you need them, run the tool again.]",
-        }
-        count += 1
+    first = max(1, keep_rounds)
+    for keep in range(first, 0, -1) if target_tokens is not None else (first,):
+        if len(rounds) <= keep:
+            continue  # too few rounds to cut any at this setting; a smaller one may
+        cutoff = rounds[-keep]  # everything from here on is recent
+        for i in range(cutoff):
+            message = messages[i]
+            content = message.get("content")
+            if (
+                message.get("role") != "tool"
+                or not isinstance(content, str)
+                or len(content) < MIN_TRIM_CHARS
+                or MARK in content[KEEP_CHARS:]
+            ):
+                continue
+            left_out = len(content) - KEEP_CHARS
+            messages[i] = {
+                **message,
+                "content": f"{content[:KEEP_CHARS]}\n\n{MARK} to keep the conversation small: "
+                f"{left_out:,} more characters left out. If you need them, run the tool again.]",
+            }
+            count += 1
+        if target_tokens is None or estimate_tokens(messages) <= target_tokens:
+            break
     return Trimmed(count, before, estimate_tokens(messages))
