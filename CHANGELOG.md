@@ -2,6 +2,16 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.24 - 12-12-2026
+
+### Added
+
+- **A running job says when it started.** The Scheduler list now reads "Running now, started Sat 12 Dec 16:44", so you can tell one run from another.
+
+### Fixed
+
+- **Opening a running job's chat restamped its first message.** The prompt showed the moment you opened the chat instead of when the run began, so the time moved each time you looked. It now shows the time the run started.
+
 ## 0.3.23 - 12-12-2026
 
 ### Fixed

@@ -225,6 +225,24 @@ async def test_a_running_job_shows_a_stop_button_instead_of_run_now(user: User, 
         set_context(None)
 
 
+async def test_a_running_job_says_when_it_started(user: User, tmp_path: Path):
+    context = make_context(tmp_path, FakeLemonade())
+    module = scheduler(context.modules)  # type: ignore[arg-type]
+    job = module.add_job("Slow one", "0 9 * * 1", "Do it")
+    module.repo.mark_running(job.id)
+    started = module.repo.get(job.id).running_since  # type: ignore[union-attr]
+    assert started is not None
+    set_context(context)
+    register_pages()
+    try:
+        await user.open("/")
+        await open_section(user, "scheduler")
+
+        await user.should_see(started.astimezone().strftime("started %a %d %b %H:%M"))
+    finally:
+        set_context(None)
+
+
 async def test_a_running_jobs_chat_says_so_and_is_not_opened_at_start_up(
     user: User, tmp_path: Path
 ):

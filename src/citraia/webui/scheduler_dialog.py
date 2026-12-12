@@ -122,7 +122,10 @@ def build_scheduler(
                     "flat dense round color=negative"
                 ).tooltip("Delete")
             if job.running_since is not None:
-                ui.label("Running now...").classes("text-caption lr-warn")
+                since = job.running_since.astimezone().strftime("%a %d %b %H:%M")
+                ui.label(f"Running now, started {since}").classes("text-caption lr-warn").mark(
+                    "job-running-since"
+                )
             elif job.last_status:
                 when = (
                     job.last_run_at.astimezone().strftime("%a %d %b %H:%M")

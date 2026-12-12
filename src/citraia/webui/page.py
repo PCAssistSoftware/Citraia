@@ -1329,7 +1329,7 @@ class ChatPage:
         with self.messages:
             if not self.hint.is_deleted:
                 self.hint.delete()
-            add_user_message(live.prompt, datetime.now(UTC))
+            add_user_message(live.prompt, live.started_at)
             bubble = AssistantBubble(
                 thinking_open=self.context.settings.ui.thinking_open_by_default
             )

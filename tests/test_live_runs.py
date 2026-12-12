@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 from pathlib import Path
 
+from nicegui import ui
 from nicegui.testing import User
 
 from citraia.lemonade.events import PromptProgress, ReasoningDelta, TextDelta
 from citraia.modules.scheduler.live import MAX_EVENTS, LiveRun, LiveRuns
+from citraia.webui.bubbles import format_time
 from citraia.webui.context import set_context
 from citraia.webui.page import register_pages
 from tests.conftest import open_section  # noqa: F401  (kept next to the other UI helpers)
@@ -125,6 +128,31 @@ async def test_a_page_opened_on_a_running_job_shows_what_it_has_said_and_keeps_f
         live.publish(TextDelta("Now writing the summary."))
         await asyncio.sleep(0.8)
         await user.should_see("Now writing the summary.")  # and what it says next, live
+    finally:
+        module.live.end(running.id)
+        set_context(None)
+
+
+async def test_a_page_opened_late_stamps_the_prompt_with_the_time_the_run_started(
+    user: User, tmp_path: Path
+):
+    context = make_context(tmp_path, FakeLemonade())
+    module = scheduler(context.modules)  # type: ignore[arg-type]
+    running = context.repo.create_session("Nightly job")
+    context.repo.add_tag(running.id, "scheduled")
+    context.repo.add_tag(running.id, "running")
+    live = module.live.start(running.id, "Write the nightly report")
+    live.started_at = datetime(2026, 12, 12, 7, 41, tzinfo=UTC)
+    set_context(context)
+    register_pages()
+    try:
+        await user.open("/")
+        await user.should_see("Lemonade healthy")
+        user.find(marker="chat-item").click()
+
+        await user.should_see("Write the nightly report")
+        (first, *_) = user.find(kind=ui.chat_message).elements  # the prompt's bubble
+        assert first.props["stamp"] == format_time(live.started_at)  # not when you opened the chat
     finally:
         module.live.end(running.id)
         set_context(None)

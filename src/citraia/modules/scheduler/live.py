@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 from citraia.lemonade.events import PromptProgress, ReasoningDelta, TextDelta
 
@@ -37,6 +38,9 @@ class LiveRun:
         self.session_id = session_id
         self.prompt = prompt
         self.name = name  # the job's name, for a page that says which job is running
+        self.started_at = datetime.now(
+            UTC
+        )  # shown on the prompt, so opening the chat later does not restamp it
         self.model = ""  # the model the run uses; filled in once it has been chosen (a moment after the run starts)
         self.events: list[object] = []
         self.finished = False
