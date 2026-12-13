@@ -241,6 +241,7 @@ A deliberate design priority, because a local model's context is precious:
 - Memory is capped and filtered by similarity, so old chats do not bloat every new prompt
 - Only the newest picture in a chat is sent to the model again
 - A long tool result (a big web page, say) is handed over in pieces, and the model reads on with a built-in `read_more` tool, so nothing is lost and no single result fills the context
+- A saved file can be handed to a tool by name: the model gives `{{file:report.html}}` as the argument, so a long report is emailed exactly as saved without being written out a second time
 
 ### Persona
 

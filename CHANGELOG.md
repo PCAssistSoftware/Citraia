@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.29 - 13-12-2026
+
+### Added
+
+- **A saved file can be handed to a tool by name.** To email a report it had just saved, the model had to write the whole report out again, which took as long as writing it the first time and could change it on the way. It can now give `{{file:report.html}}` as the argument, and the file's text is put there just before the tool runs. It reads only from the folders the File system module allows, the reference must be the whole argument, and the tool is not run if the file cannot be read.
+
 ## 0.3.28 - 13-12-2026
 
 ### Changed

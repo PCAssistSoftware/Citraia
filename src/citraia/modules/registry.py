@@ -6,7 +6,8 @@
    Settings changed so a module that was just switched on starts and one switched off stops, with no restart.
 2. **Offering tools** - ``schemas()`` is the list of tool descriptions sent with every request: the tools of
    the *enabled* modules only.
-3. **Running tools** - ``run(call)`` finds the tool the model named and runs it.
+3. **Running tools** - ``run(call)`` finds the tool the model named and runs it, first filling in any
+   ``{{file:...}}`` argument (see ``file_references.py``).
 
 It never mentions a specific module. Adding a module to the app means adding it to the list passed in.
 
@@ -24,6 +25,7 @@ from collections import OrderedDict
 from collections.abc import Iterable
 
 from citraia.lemonade.events import ToolCall
+from citraia.modules import file_references
 from citraia.modules.base import ChatContext, Module
 from citraia.modules.tool import Tool, ToolError, ToolResult, tool_from_function
 
@@ -150,8 +152,29 @@ class ModuleRegistry:
         """The text for a permission question about ``call`` (the tool's own preview, or its arguments)."""
         for tool in self.get_enabled_tools():
             if tool.name == call.name:
-                return tool.describe(call.arguments)
+                notes = [
+                    self._reference_note(path)
+                    for path in file_references.references(call.arguments)
+                ]
+                return "\n\n".join([tool.describe(call.arguments), *notes])
         return call.arguments
+
+    def _reference_note(self, path: str) -> str:
+        """What a permission question says about a file that will be handed to the tool."""
+        try:
+            size = len(self.read_referenced_file(path))
+        except ToolError as error:
+            return f"{{{{file:{path}}}}} cannot be filled in: {error}"
+        return f"{{{{file:{path}}}}} will be replaced with the whole of that file ({size:,} characters)."
+
+    def read_referenced_file(self, path: str) -> str:
+        """The whole text of the file a ``{{file:...}}`` argument names, from whichever enabled module reads files."""
+        for module in self._modules:
+            if module.enabled:
+                content = module.read_referenced_file(path)
+                if content is not None:
+                    return content
+        raise ToolError("Files cannot be read while the File system module is switched off.")
 
     def module_for_tool(self, tool_name: str) -> Module | None:
         for module in self._modules:
@@ -168,7 +191,17 @@ class ModuleRegistry:
             return ToolResult(
                 f"There is no tool called '{call.name}'. Available tools: {available}.", True
             )
-        result = await tool.run(call.arguments)
+        try:
+            arguments = file_references.expand(call.arguments, self.read_referenced_file)
+        except ToolError as error:
+            return ToolResult(f"{error} The tool was not run.", True)
+        if arguments is not call.arguments:
+            logger.info(
+                "Tool %s: filled in %s",
+                call.name,
+                ", ".join(file_references.references(call.arguments)),
+            )
+        result = await tool.run(arguments)
         if tool.name == READ_MORE:
             return (
                 result  # already one piece of the right size, with its own note about what is left

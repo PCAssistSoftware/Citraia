@@ -81,6 +81,11 @@ class Module(ABC):
     async def after_turn(self, user_text: str, reply_text: str, *, model: str) -> None:  # noqa: B027
         """Runs in the background after a reply is complete (for example to learn facts from it)."""
 
+    def read_referenced_file(self, path: str) -> str | None:
+        """The whole text of a file named by a ``{{file:...}}`` tool argument, for a module that can read files.
+        ``None`` means this module reads none; ``ToolError`` means it cannot read that one."""
+        return None
+
     @abstractmethod
     def get_tools(self) -> list[Tool]:
         """The tools this module offers. Only asked while the module is enabled."""

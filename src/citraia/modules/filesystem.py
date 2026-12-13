@@ -32,6 +32,8 @@ from citraia.modules.base import Module
 from citraia.modules.tool import Tool, ToolError, tool_from_function
 
 MAX_LISTED = 200
+# The largest file that {{file:...}} hands to a tool. Never cut short: half a report must not be sent as a whole one.
+MAX_REFERENCED_BYTES = 2_000_000
 
 
 def write_text_atomic(target: Path, content: str) -> None:
@@ -158,7 +160,7 @@ class FileSystemModule(Module):
     # --- writing ---------------------------------------------------------------------------------------------
 
     def write_file(self, path: str, content: str) -> str:
-        """Create a text file in the workspace, or replace it if it already exists. The user is asked to approve every write.
+        """Create a text file in the workspace, or replace it if it already exists. The user is asked to approve every write. To give a saved file to another tool (to email a report, say), pass {{file:path}} as that whole argument instead of typing the text again.
 
         Args:
             path: Where to write, relative to the workspace root, e.g. "notes/todo.txt". Missing folders are created.
@@ -223,6 +225,19 @@ class FileSystemModule(Module):
             else content[:2000] + f"\n[... {len(content) - 2000:,} more characters]"
         )
         return f"Write {len(content):,} characters to {path}\n({effect})\n\n{shown}"
+
+    def read_referenced_file(self, path: str) -> str:
+        """The whole text of a file, for a tool argument that names it with ``{{file:path}}``."""
+        file = self.sandbox.resolve(path)
+        if not file.is_file():
+            raise ToolError(f"'{path}' is not a file in the workspace.")
+        if file.stat().st_size > MAX_REFERENCED_BYTES:
+            raise ToolError(f"'{path}' is too large to pass to a tool.")
+        data = file.read_bytes()
+        if b"\x00" not in data:
+            with contextlib.suppress(UnicodeDecodeError):
+                return data.decode("utf-8-sig")
+        raise ToolError(f"'{path}' is not a UTF-8 text file.")
 
     def list_files(self, path: str = "") -> str:
         """List the files and folders in a folder of the workspace.

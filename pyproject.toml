@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "citraia"
-version = "0.3.28"
+version = "0.3.29"
 description = "Citraia - a local AI agent for Lemonade Server (Python edition)"
 readme = "README.md"
 license = "MIT"
