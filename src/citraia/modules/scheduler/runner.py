@@ -192,6 +192,14 @@ def explain_failure(error: str) -> str:
             "Try loading this model with a larger context size, switching off modules this job does not "
             "need, or shortening its prompt."
         )
+    # "CURL error" is Lemonade's own report about the model it runs, not about the connection from here to Lemonade,
+    # so this app's request timeout has nothing to do with it.
+    if "curl error" in lowered and "timeout" in lowered:
+        return (
+            "Lemonade gave up on the model: nothing came back from it for longer than Lemonade's own time limit, so "
+            "the model may have stalled. If it is only slow, raise global_timeout on the Lemonade server (for "
+            "example: lemonade config set global_timeout=900)."
+        )
     if "timed out" in lowered or "timeout" in lowered:
         return (
             "This usually means a request grew very large before Lemonade could answer, often a slow or "

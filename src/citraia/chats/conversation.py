@@ -194,7 +194,8 @@ CONTINUE_PROMPT = (
 
 
 # A tool call with exactly the same arguments is run at most this many times for one message (scheduled jobs only).
-# Calls that failed do not count, so a retry after an error is always allowed.
+# Calls that failed count too: one retry is allowed, but a page that refuses every request would otherwise be asked
+# for again and again until the job ran out of steps.
 MAX_SAME_CALLS = 2
 # A result that has since been shortened may be fetched again, but never more often than this in one message.
 MAX_SAME_CALLS_IN_ALL = 5
@@ -206,6 +207,11 @@ MAX_REPEAT_ROUNDS = 3
 REPEAT_REFUSAL = (
     "You have already made this exact call and got the same result, so it was not run again. Do not repeat it. "
     "Use what you already have, or try something different."
+)
+
+FAILED_REFUSAL = (
+    "You have already made this exact call and it failed, so it was not run again. Do not repeat it. Try something "
+    "different, or carry on without it."
 )
 
 BLOCKED_REFUSAL = (
@@ -548,6 +554,7 @@ class Conversation:
             tuple[str, str], int
         ] = {}  # how often each exact call has run in this message
         run_counts: dict[tuple[str, str], int] = {}  # the same, but never forgiven
+        failed_calls: set[tuple[str, str]] = set()  # calls whose latest run ended in an error
         repeat_rounds = 0  # rounds in a row in which every call was a repeat
         repeated_names: set[str] = set()  # the tools called in those rounds
         blocked: set[str] = set()  # tools taken away for repeating; the others carry on
@@ -703,13 +710,20 @@ class Conversation:
                         )
                     )
                     repeats += repeated
-                    refusal = BLOCKED_REFUSAL if call.name in blocked else REPEAT_REFUSAL
+                    if call.name in blocked:
+                        refusal = BLOCKED_REFUSAL
+                    else:
+                        refusal = FAILED_REFUSAL if key in failed_calls else REPEAT_REFUSAL
                     result = await self._run_tool(
                         call, on_event, refuse=refusal if repeated else None
                     )
-                    if not repeated and not result.is_error:
+                    if not repeated:
                         call_counts[key] = call_counts.get(key, 0) + 1
                         run_counts[key] = run_counts.get(key, 0) + 1
+                        if result.is_error:
+                            failed_calls.add(key)
+                        else:
+                            failed_calls.discard(key)
                     if call.name == PLAN_TOOL and not result.is_error:
                         self.plan = plan_from_arguments(call.arguments) or self.plan
                     self.history.append(

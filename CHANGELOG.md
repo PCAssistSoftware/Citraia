@@ -2,6 +2,13 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.30 - 13-12-2026
+
+### Fixed
+
+- **A scheduled job could repeat a failing call until it ran out of steps.** The guard against repeated calls only counted calls that worked, so a page that answered with an error every time was asked for again and again. A failed call now counts too: it can be tried once more, is then refused, and a model that keeps asking has that tool switched off.
+- **The hint after a timeout inside Lemonade pointed at the wrong setting.** When Lemonade itself gives up waiting for a model, the run now names Lemonade's `global_timeout` setting instead of this app's request timeout.
+
 ## 0.3.29 - 13-12-2026
 
 ### Added

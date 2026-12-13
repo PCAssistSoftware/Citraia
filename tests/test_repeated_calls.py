@@ -8,6 +8,7 @@ from typing import cast
 from citraia.chats import ChatRepository, Conversation
 from citraia.chats.conversation import (
     BLOCKED_REFUSAL,
+    FAILED_REFUSAL,
     LAST_ROUND_NOTICE,
     MAX_REPEAT_ROUNDS,
     MAX_SAME_CALLS,
@@ -20,6 +21,7 @@ from citraia.lemonade import ChatEvent, Finished, ToolCall, ToolCallsRequested
 from citraia.lemonade.events import RequestStats
 from citraia.modules import Module, ModuleRegistry, Tool
 from citraia.modules.plan import build_plan
+from citraia.modules.scheduler.runner import explain_failure
 from citraia.modules.tool import ToolResult
 from citraia.storage import Database
 from tests.test_scheduler import FakeLemonade as SchedulerLemonade
@@ -116,15 +118,49 @@ class FailingTools(FakeTools):
         return ToolResult("found it")
 
 
-async def test_a_call_that_failed_may_be_tried_again():
-    streamer = RoundsStreamer(*[tool_round() for _ in range(4)], answer_round("Done."))
-    tools = FailingTools(failures=3)
+async def test_a_call_that_failed_may_be_tried_once_more():
+    streamer = RoundsStreamer(tool_round(), tool_round(), answer_round("Done."))
+    tools = FailingTools(failures=1)
 
     reply = await conversation_for(streamer, tools, job=True).send("Look it up")
 
     assert reply.text == "Done."
-    assert len(tools.ran) == 4  # three failures, then it worked: none of that was refused
-    assert REPEAT_REFUSAL not in tool_results(streamer)
+    assert len(tools.ran) == 2  # it failed, was tried again and worked
+    assert tool_results(streamer) == ["the service is busy", "found it"]
+
+
+async def test_a_call_that_keeps_failing_is_not_run_a_third_time():
+    streamer = RoundsStreamer(
+        *[tool_round() for _ in range(MAX_SAME_CALLS + 1)], answer_round("Done.")
+    )
+    tools = FailingTools(failures=100)
+
+    reply = await conversation_for(streamer, tools, job=True).send("Look it up")
+
+    assert reply.text == "Done."
+    assert len(tools.ran) == MAX_SAME_CALLS
+    assert tool_results(streamer)[-1] == FAILED_REFUSAL
+
+
+async def test_a_job_stuck_on_a_failing_call_is_stopped_long_before_the_round_limit():
+    looping = [tool_round() for _ in range(MAX_SAME_CALLS + MAX_REPEAT_ROUNDS)]
+    streamer = RoundsStreamer(*looping, answer_round("Here is what I found."))
+    tools = FailingTools(failures=100)
+
+    reply = await conversation_for(streamer, tools, job=True).send("Look it up")
+
+    assert reply.text == "Here is what I found."
+    assert len(tools.ran) == MAX_SAME_CALLS
+    assert len(streamer.requests) == len(looping) + 1
+
+
+async def test_a_chat_may_still_retry_a_failing_call_as_often_as_it_likes():
+    streamer = RoundsStreamer(*[tool_round() for _ in range(4)], answer_round("Done."))
+    tools = FailingTools(failures=100)
+
+    await conversation_for(streamer, tools, job=False).send("Look it up")
+
+    assert len(tools.ran) == 4
 
 
 async def test_each_new_message_starts_the_count_again():
@@ -334,3 +370,18 @@ async def test_a_job_whose_model_never_stops_asking_for_tools_says_so():
     assert outcome.status == "failed"
     last = run_messages(chats, outcome.session_id)[-1] if outcome.session_id else None
     assert last is not None and "kept calling tools and never wrote an answer" in last.content
+
+
+# --- the hint given when Lemonade gives up on a model -------------------------------------------------------------------
+
+
+def test_a_timeout_inside_lemonade_is_not_blamed_on_this_apps_request_timeout():
+    hint = explain_failure(
+        "Lemonade rejected the request for model 'm': CURL error: Timeout was reached"
+    )
+
+    assert "global_timeout" in hint and "request timeout in the settings" not in hint
+
+
+def test_this_apps_own_timeout_still_points_at_its_settings():
+    assert "request timeout in the settings" in explain_failure("Request timed out.")
