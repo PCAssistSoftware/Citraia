@@ -72,6 +72,7 @@ from citraia.modules.plan import (
     plan_from_arguments,
     plan_reminder,
 )
+from citraia.modules.registry import READ_MORE
 from citraia.modules.tool import ToolResult
 
 logger = logging.getLogger(__name__)
@@ -190,12 +191,19 @@ CONTINUE_PROMPT = (
 # A tool call with exactly the same arguments is run at most this many times for one message (scheduled jobs only).
 # Calls that failed do not count, so a retry after an error is always allowed.
 MAX_SAME_CALLS = 2
-# After this many rounds in a row in which every call was a repeat, tools are switched off so the model has to answer.
+# After this many rounds in a row in which every call was a repeat, the tool being repeated is switched off and the
+# others stay, so a job can still save or send its report. If there is nothing else left to work with, or the model
+# goes on asking for what was switched off, all the tools go and it has to answer.
 MAX_REPEAT_ROUNDS = 3
 
 REPEAT_REFUSAL = (
     "You have already made this exact call and got the same result, so it was not run again. Do not repeat it. "
     "Use what you already have, or try something different."
+)
+
+BLOCKED_REFUSAL = (
+    "This tool has been switched off for the rest of this task, because the same calls kept being repeated. It was "
+    "not run. Use what you already have, and carry on with your other tools."
 )
 
 _WRAP_UP = (
@@ -210,6 +218,17 @@ REPEAT_NOTICE = (
     "[Notice] You keep making the same tool calls and getting the same results, so tools have been switched off."
     + _WRAP_UP
 )
+
+
+def blocked_notice(names: list[str]) -> str:
+    """What the model is told when the tool it kept repeating is taken away (the others stay)."""
+    listed = ", ".join(names)
+    return (
+        f"[Notice] You keep making the same {listed} calls and getting the same results, so {listed} has been "
+        "switched off for the rest of this task. Your other tools still work: carry on with them and finish what you "
+        "were asked to do (for example saving or sending your report) using what you have already found. If "
+        "something could not be found, say so."
+    )
 
 
 def call_key(call: ToolCall) -> tuple[str, str]:
@@ -520,6 +539,8 @@ class Conversation:
             tuple[str, str], int
         ] = {}  # how often each exact call has run in this message
         repeat_rounds = 0  # rounds in a row in which every call was a repeat
+        repeated_names: set[str] = set()  # the tools called in those rounds
+        blocked: set[str] = set()  # tools taken away for repeating; the others carry on
         notice_sent = False
 
         try:
@@ -534,7 +555,11 @@ class Conversation:
                 )  # only editing the plan: make it answer
                 repeating = repeat_rounds >= MAX_REPEAT_ROUNDS
                 last_round = round_number >= self.max_rounds
-                offered = [] if stalled or repeating or last_round else self._tool_schemas()
+                offered = (
+                    []
+                    if stalled or repeating or last_round
+                    else [s for s in self._tool_schemas() if s["function"]["name"] not in blocked]
+                )
                 # Withholding the tools is not enough on its own: a model in a loop carries on asking for them. Say why
                 # they are gone and what to do (once; round 1 has no tools to lose, so it gets no notice).
                 if (
@@ -603,6 +628,7 @@ class Conversation:
                     # Not when the tools were withheld this round: the reminder tells it to call the plan tool, it
                     # cannot, and what it wrote (its report, most likely) would be lost with the failed run.
                     and not (stalled or repeating or last_round)
+                    and PLAN_TOOL not in blocked
                 ):
                     # It tried to finish with steps of its own plan still open: keep what it said, remind it.
                     self.plan_nudges += 1
@@ -651,12 +677,13 @@ class Conversation:
                 repeats = 0
                 for call in calls:
                     key = call_key(call)
-                    repeated = (
+                    repeated = call.name in blocked or (
                         self.stop_repeated_calls and call_counts.get(key, 0) >= MAX_SAME_CALLS
                     )
                     repeats += repeated
+                    refusal = BLOCKED_REFUSAL if call.name in blocked else REPEAT_REFUSAL
                     result = await self._run_tool(
-                        call, on_event, refuse=REPEAT_REFUSAL if repeated else None
+                        call, on_event, refuse=refusal if repeated else None
                     )
                     if not repeated and not result.is_error:
                         call_counts[key] = call_counts.get(key, 0) + 1
@@ -676,7 +703,22 @@ class Conversation:
                 plan_only_rounds = (
                     plan_only_rounds + 1 if all(c.name == PLAN_TOOL for c in calls) else 0
                 )
-                repeat_rounds = repeat_rounds + 1 if repeats == len(calls) else 0
+                if repeats == len(calls):
+                    repeat_rounds += 1
+                    repeated_names |= {call.name for call in calls}
+                else:
+                    repeat_rounds, repeated_names = 0, set()
+                if repeat_rounds >= MAX_REPEAT_ROUNDS:
+                    # Take away only what is being repeated, if that leaves something to work with. Otherwise the
+                    # count stays where it is and the next round has no tools at all.
+                    available = {s["function"]["name"] for s in self._tool_schemas()} - blocked
+                    newly = repeated_names & available
+                    if newly and available - newly - {READ_MORE}:
+                        blocked |= newly
+                        repeat_rounds, repeated_names = 0, set()
+                        notice = blocked_notice(sorted(newly))
+                        self.history.append({"role": "user", "content": notice})
+                        pending.append(self._p("user", notice))
                 # A message sent while the tools ran goes to the model now, before its next request.
                 if self._steering:
                     notes, self._steering = self._steering, []

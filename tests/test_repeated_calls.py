@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import json
+from typing import cast
 
 from citraia.chats import ChatRepository, Conversation
 from citraia.chats.conversation import (
+    BLOCKED_REFUSAL,
     LAST_ROUND_NOTICE,
     MAX_REPEAT_ROUNDS,
     MAX_SAME_CALLS,
     REPEAT_NOTICE,
     REPEAT_REFUSAL,
+    blocked_notice,
 )
 from citraia.config import Settings
 from citraia.lemonade import ChatEvent, Finished, ToolCall, ToolCallsRequested
@@ -198,6 +201,74 @@ async def test_a_report_written_on_the_last_round_is_not_lost_to_a_plan_reminder
     reply = await conversation.send("Look it up")
 
     assert reply.text == "The report." and conversation.plan_nudges == 0
+
+
+# --- only the repeated tool goes ---------------------------------------------------------------------------------------
+
+
+class SearchAndSave(FakeTools):
+    def schemas(self) -> list[dict]:
+        return [{"type": "function", "function": {"name": name}} for name in ("search", "save")]
+
+
+def save_round(n: int = 1) -> list[ChatEvent]:
+    call = ToolCall(f"save-{n}", "save", json.dumps({"n": n}))
+    return [ToolCallsRequested((call,)), Finished(RequestStats(output_tokens=3), "tool_calls")]
+
+
+def offered_names(streamer: RoundsStreamer, request: int) -> list[str]:
+    schemas = cast(list[dict], streamer.tools_offered[request] or [])
+    return [s["function"]["name"] for s in schemas]
+
+
+LOOP = MAX_SAME_CALLS + MAX_REPEAT_ROUNDS
+
+
+async def test_only_the_repeated_tool_is_taken_away_and_the_report_can_still_be_saved():
+    streamer = RoundsStreamer(
+        *[search_round("same") for _ in range(LOOP)], save_round(), answer_round("Saved.")
+    )
+    tools = SearchAndSave()
+
+    reply = await conversation_for(streamer, tools, job=True).send("Look it up and save it")
+
+    assert reply.text == "Saved."
+    assert [c.name for c in tools.ran] == ["search", "search", "save"]
+    assert offered_names(streamer, LOOP) == ["save"]  # search has gone, saving has not
+    assert streamer.requests[LOOP][-1] == {"role": "user", "content": blocked_notice(["search"])}
+
+
+async def test_a_blocked_tool_is_refused_even_with_a_new_query_and_insisting_takes_every_tool():
+    streamer = RoundsStreamer(
+        *[search_round("same") for _ in range(LOOP)],
+        *[search_round(f"new{n}") for n in range(MAX_REPEAT_ROUNDS)],
+        answer_round("Report."),
+    )
+    tools = SearchAndSave()
+
+    reply = await conversation_for(streamer, tools, job=True).send("Look it up")
+
+    assert reply.text == "Report."
+    assert len(tools.ran) == MAX_SAME_CALLS  # none of the new queries ran
+    assert tool_results(streamer)[-1] == BLOCKED_REFUSAL
+    assert streamer.tools_offered[-1] is None
+    assert streamer.requests[-1][-1] == {"role": "user", "content": REPEAT_NOTICE}
+
+
+async def test_a_tool_not_being_repeated_resets_the_count():
+    streamer = RoundsStreamer(
+        *[search_round("same") for _ in range(MAX_SAME_CALLS + MAX_REPEAT_ROUNDS - 1)],
+        save_round(),
+        search_round("same"),
+        answer_round("Done."),
+    )
+    tools = SearchAndSave()
+
+    await conversation_for(streamer, tools, job=True).send("Look it up")
+
+    assert all(
+        offered_names(streamer, n) == ["search", "save"] for n in range(len(streamer.requests))
+    )
 
 
 # --- the last round --------------------------------------------------------------------------------------------------

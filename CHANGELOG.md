@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.27 - 13-12-2026
+
+### Changed
+
+- **A job stuck repeating one tool keeps its other tools.** When a model kept making the same call in a scheduled run, every tool was switched off, so it could not even save or email the report it had gathered. Now only the tool being repeated is switched off and the model is told to carry on with the rest. All tools still go if there is nothing else to work with, or if it keeps asking for the one that was taken away.
+
 ## 0.3.26 - 12-12-2026
 
 ### Changed
