@@ -283,7 +283,10 @@ class JobRunner:
                 max_rounds=config.max_tool_rounds,
             )
             conversation.max_output_tokens = config.max_output_tokens
-            conversation.trim_over_tokens = config.trim_over_tokens
+            conversation.shorten_when_full = (
+                True  # rather than fail when the context window is full
+            )
+            conversation.trim_over_tokens = config.shorten_over_tokens
             # Nobody is watching a job, so a model that repeats the same call is stopped rather than left to loop.
             conversation.stop_repeated_calls = True
             # Nobody is watching a job, so a plan the model wrote is held to: it is sent back to unfinished steps.
@@ -436,7 +439,7 @@ class JobRunner:
                 "in your own words (in a short note before your next tool call, or in your plan steps) any facts you "
                 "will need later: names, dates, numbers, links. If a result you need has been shortened, run the "
                 "tool again."
-                if self._settings.modules.scheduler.trim_over_tokens
+                if self._settings.modules.scheduler.shorten_over_tokens
                 else ""
             )
             + (

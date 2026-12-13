@@ -9,6 +9,7 @@ from pathlib import Path
 
 from nicegui.testing import User
 
+from citraia.chats.conversation import MAX_SAME_CALLS_IN_ALL, REPEAT_REFUSAL
 from citraia.chats.trimming import (
     KEEP_CHARS,
     KEEP_ROUNDS,
@@ -19,6 +20,7 @@ from citraia.chats.trimming import (
 )
 from citraia.config import SchedulerSettings, Settings
 from citraia.lemonade import ToolCall
+from citraia.lemonade.client import LemonadeError
 from citraia.modules import Module, ModuleRegistry, Tool
 from citraia.webui.context import set_context
 from citraia.webui.page import register_pages
@@ -188,7 +190,7 @@ def calls_for(tool: str, call_id: str) -> list:
 
 async def test_a_long_run_sends_shorter_old_results_but_saves_every_result_whole(caplog):
     settings = Settings()
-    settings.modules.scheduler.trim_over_tokens = MIN_LIMIT_TOKENS
+    settings.modules.scheduler.shorten_over_tokens = MIN_LIMIT_TOKENS
     client = FakeLemonade(*page_rounds(8), reply("The report."))
     runner, chats, _ = make_runner(client, ModuleRegistry([Pages(settings)]), settings)
 
@@ -212,7 +214,7 @@ async def test_a_long_run_sends_shorter_old_results_but_saves_every_result_whole
 async def test_the_size_limit_stays_out_of_the_way_when_it_is_off_or_not_reached():
     for limit in (0, 1_000_000):
         settings = Settings()
-        settings.modules.scheduler.trim_over_tokens = limit
+        settings.modules.scheduler.shorten_over_tokens = limit
         client = FakeLemonade(*page_rounds(6), reply("Done."))
         runner, _, _ = make_runner(client, ModuleRegistry([Pages(settings)]), settings)
 
@@ -224,18 +226,113 @@ async def test_the_size_limit_stays_out_of_the_way_when_it_is_off_or_not_reached
             assert "shortens the results" not in client.requests[0]["messages"][0]["content"]
 
 
+def same_page(call_id: str) -> list:
+    """A round that asks for exactly the same page as every other round made with this."""
+    from citraia.lemonade import Finished, ToolCallsRequested
+    from citraia.lemonade.events import RequestStats
+
+    return [
+        ToolCallsRequested((ToolCall(call_id, "page", json.dumps({"page": "front"})),)),
+        Finished(RequestStats(), "tool_calls"),
+    ]
+
+
+TOO_LONG = "request (300000 tokens) exceeds the available context size (262144 tokens)"
+
+
+def refused(request: dict) -> list[str]:
+    """The tool results in a request that are the refusal of a repeated call."""
+    return [
+        m["content"]
+        for m in request["messages"]
+        if m["role"] == "tool" and m["content"] == REPEAT_REFUSAL
+    ]
+
+
+async def run_job(client: FakeLemonade, settings: Settings):
+    runner, chats, _ = make_runner(client, ModuleRegistry([Pages(settings)]), settings)
+    outcome = await runner.run(a_job(make_repo(), allow_unattended_tools=True))
+    return outcome, chats
+
+
+async def test_by_default_a_big_run_is_left_whole_and_the_model_is_not_told_otherwise():
+    client = FakeLemonade(*page_rounds(12), reply("The report."))
+
+    outcome, _ = await run_job(client, Settings())
+
+    assert outcome.status == "ok"
+    sent = [m["content"] for m in client.requests[-1]["messages"] if m["role"] == "tool"]
+    assert len(sent) == 12 and all(text == BIG for text in sent)
+    assert "shortens the results" not in client.requests[0]["messages"][0]["content"]
+
+
+async def test_a_request_refused_as_too_long_is_shortened_and_asked_again(caplog):
+    client = FakeLemonade(*page_rounds(4), LemonadeError(TOO_LONG), reply("The report."))
+
+    with caplog.at_level(logging.INFO):
+        outcome, chats = await run_job(client, Settings())
+
+    assert outcome.status == "ok"
+    refused_request, again = client.requests[-2]["messages"], client.requests[-1]["messages"]
+    assert all(m["content"] == BIG for m in refused_request if m["role"] == "tool")
+    sent = [m["content"] for m in again if m["role"] == "tool"]
+    assert MARK in sent[0] and sent[-1] == BIG  # the old ones cut, the newest whole
+    saved = [m.content for m in run_messages(chats, outcome.session_id or "") if m.role == "tool"]
+    assert saved == [BIG] * 4
+    assert any("older tool results were shortened" in line for line in caplog.messages)
+
+
+async def test_a_run_still_too_long_with_nothing_left_to_shorten_fails_and_does_not_loop():
+    client = FakeLemonade(*page_rounds(1), *[LemonadeError(TOO_LONG)] * 5)
+
+    outcome, _ = await run_job(client, Settings())
+
+    assert outcome.status == "failed"
+    assert len(client.requests) <= 4
+
+
+async def test_a_page_the_model_no_longer_holds_can_be_read_again_but_not_for_ever():
+    settings = Settings()
+    settings.modules.scheduler.shorten_over_tokens = MIN_LIMIT_TOKENS
+    client = FakeLemonade(*[same_page(f"c{n}") for n in range(7)], reply("Done."))
+
+    await run_job(client, settings)
+
+    # Each new copy pushes the run over the limit, the older one is cut, and the next read is allowed...
+    assert not refused(client.requests[MAX_SAME_CALLS_IN_ALL])
+    # ...up to a ceiling, so that a model going round in circles is still stopped.
+    assert refused(client.requests[MAX_SAME_CALLS_IN_ALL + 1])
+
+
+async def test_without_any_shortening_a_third_read_of_the_same_page_is_still_refused():
+    client = FakeLemonade(*[same_page(f"c{n}") for n in range(3)], reply("Done."))
+
+    await run_job(client, Settings())
+
+    assert not refused(client.requests[2])
+    assert len(refused(client.requests[3])) == 1
+
+
 # --- the setting ------------------------------------------------------------------------------------------------------------
 
 
-def test_the_default_limit_is_80000_zero_means_never_and_a_tiny_limit_is_raised():
+def test_the_default_is_only_when_full_and_a_tiny_limit_is_raised():
     limits = SchedulerSettings()
-    assert limits.trim_over_tokens == 80_000
-    limits.trim_over_tokens = 0
-    assert limits.trim_over_tokens == 0
-    limits.trim_over_tokens = 500
-    assert limits.trim_over_tokens == MIN_LIMIT_TOKENS
-    limits.trim_over_tokens = 150_000
-    assert limits.trim_over_tokens == 150_000
+    assert limits.shorten_over_tokens == 0
+    limits.shorten_over_tokens = 500
+    assert limits.shorten_over_tokens == MIN_LIMIT_TOKENS
+    limits.shorten_over_tokens = 150_000
+    assert limits.shorten_over_tokens == 150_000
+
+
+def test_a_saved_value_under_the_earlier_name_no_longer_applies():
+    saved = SchedulerSettings.model_validate({"trim_over_tokens": 80_000})
+    assert saved.shorten_over_tokens == 0
+
+
+def test_each_cut_says_which_call_it_came_from():
+    done = trim_old_tool_results(conversation_of(5))
+    assert done.calls == (("t", "{}"), ("t", "{}"))
 
 
 async def test_the_limit_is_shown_in_the_scheduler_settings_changed_and_saved(
@@ -248,16 +345,16 @@ async def test_the_limit_is_shown_in_the_scheduler_settings_changed_and_saved(
         await user.open("/")
         await open_section(user, "scheduler")
         (box,) = elements(user, "job-trim-over")
-        assert box.value == 80_000
+        assert box.value == 0
         box.value = 120_000
         for _ in range(40):
-            if context.settings.modules.scheduler.trim_over_tokens == 120_000:
+            if context.settings.modules.scheduler.shorten_over_tokens == 120_000:
                 break
             await asyncio.sleep(0.05)
-        assert context.settings.modules.scheduler.trim_over_tokens == 120_000
+        assert context.settings.modules.scheduler.shorten_over_tokens == 120_000
         saved = json.loads(context.settings_file.read_text(encoding="utf-8"))["modules"][
             "scheduler"
         ]
-        assert saved["trim_over_tokens"] == 120_000
+        assert saved["shorten_over_tokens"] == 120_000
     finally:
         set_context(None)

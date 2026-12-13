@@ -51,7 +51,12 @@ from citraia.attachments import (
 from citraia.chats.compaction import SUMMARY_HEADER, split_for_compaction, summarise
 from citraia.chats.models import ChatSession, Role, StoredMessage
 from citraia.chats.repository import ChatRepository
-from citraia.chats.trimming import KEEP_ROUNDS, estimate_tokens, trim_old_tool_results
+from citraia.chats.trimming import (
+    KEEP_ROUNDS,
+    Trimmed,
+    estimate_tokens,
+    trim_old_tool_results,
+)
 from citraia.lemonade.client import LemonadeError, is_context_overflow
 from citraia.lemonade.events import (
     ChatEvent,
@@ -191,6 +196,8 @@ CONTINUE_PROMPT = (
 # A tool call with exactly the same arguments is run at most this many times for one message (scheduled jobs only).
 # Calls that failed do not count, so a retry after an error is always allowed.
 MAX_SAME_CALLS = 2
+# A result that has since been shortened may be fetched again, but never more often than this in one message.
+MAX_SAME_CALLS_IN_ALL = 5
 # After this many rounds in a row in which every call was a repeat, the tool being repeated is switched off and the
 # others stay, so a job can still save or send its report. If there is nothing else left to work with, or the model
 # goes on asking for what was switched off, all the tools go and it has to answer.
@@ -349,8 +356,10 @@ class Conversation:
         # The plan the assistant last wrote with the update_plan tool. A scheduled job sets ``enforce_plan`` so that
         # an answer given with steps still open sends the model back to them (a few times at most).
         self.plan: Plan | None = None
-        # A long unattended run sets a size (in tokens, 0 = never): once the conversation passes it, the results of
-        # older tool rounds are shortened in what is sent to the model (see ``trimming.py``).
+        # A long unattended run can have the results of older tool rounds shortened in what is sent to the model (see
+        # ``trimming.py``): as a last resort when the server refuses a request as too long, and, if a size is set here
+        # (in tokens, 0 = none), already once the conversation passes it.
+        self.shorten_when_full = False
         self.trim_over_tokens = 0
         self.trim_keep_rounds = KEEP_ROUNDS
         self.enforce_plan = False
@@ -538,6 +547,7 @@ class Conversation:
         call_counts: dict[
             tuple[str, str], int
         ] = {}  # how often each exact call has run in this message
+        run_counts: dict[tuple[str, str], int] = {}  # the same, but never forgiven
         repeat_rounds = 0  # rounds in a row in which every call was a repeat
         repeated_names: set[str] = set()  # the tools called in those rounds
         blocked: set[str] = set()  # tools taken away for repeating; the others carry on
@@ -548,7 +558,7 @@ class Conversation:
                 reasoning, answer = [], []
                 finished: Finished | None = None
                 calls: tuple[ToolCall, ...] = ()
-                self._trim_old_results(on_event)
+                self._forgive(self._trim_old_results(on_event), call_counts)
                 # On the last allowed round tools are withheld, so the model has to answer in words.
                 stalled = (
                     plan_only_rounds >= MAX_PLAN_ONLY_ROUNDS
@@ -596,13 +606,21 @@ class Conversation:
                             if on_event is not None:
                                 on_event(event)
                     except LemonadeError as error:
-                        # The request was too long for the model's context window. Summarise the older messages
-                        # and ask again, once; the turn so far (your message and any tool results) is kept.
+                        # The request was too long for the model's context window. In a long run, first shorten old
+                        # tool results. Otherwise summarise the older messages and ask again, once; the turn so far
+                        # (your message and any tool results) is kept.
                         streaming = False
-                        if overflow_retried or not is_context_overflow(error):
+                        if not is_context_overflow(error):
+                            raise
+                        reasoning, answer, calls, finished = [], [], (), None
+                        if self.shorten_when_full:
+                            done = self._shorten(estimate_tokens(self.history) // 2, on_event)
+                            if done.count:  # each pass shortens something new, so this ends
+                                self._forgive(done, call_counts)
+                                continue
+                        if overflow_retried:
                             raise
                         overflow_retried = True
-                        reasoning, answer, calls, finished = [], [], (), None
                         this_turn = self.history[turn_start:]
                         if not await self._compact_if_needed(on_event, force=True):
                             raise
@@ -678,7 +696,11 @@ class Conversation:
                 for call in calls:
                     key = call_key(call)
                     repeated = call.name in blocked or (
-                        self.stop_repeated_calls and call_counts.get(key, 0) >= MAX_SAME_CALLS
+                        self.stop_repeated_calls
+                        and (
+                            call_counts.get(key, 0) >= MAX_SAME_CALLS
+                            or run_counts.get(key, 0) >= MAX_SAME_CALLS_IN_ALL
+                        )
                     )
                     repeats += repeated
                     refusal = BLOCKED_REFUSAL if call.name in blocked else REPEAT_REFUSAL
@@ -687,6 +709,7 @@ class Conversation:
                     )
                     if not repeated and not result.is_error:
                         call_counts[key] = call_counts.get(key, 0) + 1
+                        run_counts[key] = run_counts.get(key, 0) + 1
                     if call.name == PLAN_TOOL and not result.is_error:
                         self.plan = plan_from_arguments(call.arguments) or self.plan
                     self.history.append(
@@ -838,17 +861,28 @@ class Conversation:
             on_event(CompactionFinished(len(folded)))
         return True
 
-    def _trim_old_results(self, on_event: EventHandler | None) -> None:
+    def _trim_old_results(self, on_event: EventHandler | None) -> Trimmed | None:
         """Shorten old tool results once the conversation has grown past the limit (if one is set)."""
         if not self.trim_over_tokens or estimate_tokens(self.history) <= self.trim_over_tokens:
-            return
+            return None
         # Cut to about half the limit, not just under it: each cut makes the server read the conversation again, so
         # the fewer of them the better.
-        done = trim_old_tool_results(
-            self.history, self.trim_keep_rounds, target_tokens=self.trim_over_tokens // 2
-        )
+        return self._shorten(self.trim_over_tokens // 2, on_event)
+
+    def _shorten(self, target_tokens: int, on_event: EventHandler | None) -> Trimmed:
+        """Shorten old tool results until the conversation is about ``target_tokens``, and say so."""
+        done = trim_old_tool_results(self.history, self.trim_keep_rounds, target_tokens)
         if done.count and on_event is not None:
             on_event(HistoryTrimmed(done.count, done.tokens_before, done.tokens_after))
+        return done
+
+    @staticmethod
+    def _forgive(done: Trimmed | None, call_counts: dict[tuple[str, str], int]) -> None:
+        """The model no longer holds a shortened result, so that run of the call stops counting as a repeat."""
+        for name, arguments in done.calls if done else ():
+            key = call_key(ToolCall("", name, arguments))
+            if call_counts.get(key, 0) > 0:
+                call_counts[key] -= 1
 
     def _request_messages(
         self, turn_start: int, text: str, background: str

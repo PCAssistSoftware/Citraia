@@ -1,11 +1,17 @@
-"""Shortening old tool results so a long unattended run does not make the model read an ever-growing conversation.
+"""Shortening old tool results when a long unattended run has grown too big.
 
-A scheduled job that searches and reads many pages sends the whole conversation back to the model on every round,
-including every page it has read so far. After a while that is hundreds of thousands of tokens, and a server that
-has to read them again (its saved copy of the earlier part can be lost) takes minutes before it writes a word.
+A scheduled job that searches and reads many pages keeps every page in the conversation, and can outgrow the model's
+context window. Cutting old results down avoids that, but it is not free, so by default it happens only as a last
+resort, when the server has refused a request as too long:
 
-Once the conversation passes a size limit, the results of tool calls from earlier rounds are cut down to their first
-few hundred characters, in one go. The most recent rounds are kept whole, and so are the model's own words, so
+* changing an old message makes the server read the conversation again (with some models all of it, every time);
+* the model loses what was cut and may have to fetch it again.
+
+A size limit can also be set, for a server that is slow to read a very long conversation again (its saved copy of the
+earlier part can be lost, and reading hundreds of thousands of tokens takes minutes).
+
+When it happens, the results of tool calls from earlier rounds are cut down to their first few hundred characters,
+in one go. The most recent rounds are kept whole, and so are the model's own words, so
 whatever it wrote down as it went (and its plan) carries on. The *saved* chat is never touched: it still holds every
 result in full. Only what is sent to the model is shorter.
 
@@ -44,6 +50,9 @@ class Trimmed:
     count: int
     tokens_before: int
     tokens_after: int
+    calls: tuple[
+        tuple[str, str], ...
+    ] = ()  # the name and arguments of each call whose result was cut
 
 
 def message_chars(message: dict[str, Any]) -> int:
@@ -81,6 +90,7 @@ def trim_old_tool_results(
         i for i, m in enumerate(messages) if m.get("role") == "assistant" and m.get("tool_calls")
     ]
     count = 0
+    calls: list[tuple[str, str]] = []
     first = max(1, keep_rounds)
     for keep in range(first, 0, -1) if target_tokens is not None else (first,):
         if len(rounds) <= keep:
@@ -103,6 +113,19 @@ def trim_old_tool_results(
                 f"{left_out:,} more characters left out. If you need them, run the tool again.]",
             }
             count += 1
+            if (call := _call_of(messages, i)) is not None:
+                calls.append(call)
         if target_tokens is None or estimate_tokens(messages) <= target_tokens:
             break
-    return Trimmed(count, before, estimate_tokens(messages))
+    return Trimmed(count, before, estimate_tokens(messages), tuple(calls))
+
+
+def _call_of(messages: list[dict[str, Any]], index: int) -> tuple[str, str] | None:
+    """The name and arguments of the call that the tool result at ``index`` answers."""
+    wanted = messages[index].get("tool_call_id")
+    for message in reversed(messages[:index]):
+        for call in message.get("tool_calls") or ():
+            if call.get("id") == wanted:
+                function = call.get("function", {})
+                return str(function.get("name", "")), str(function.get("arguments", ""))
+    return None

@@ -2,6 +2,16 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.28 - 13-12-2026
+
+### Changed
+
+- **Old tool results are only shortened when they have to be.** Shortening them once a run passed 80,000 tokens cost more than it saved: with some models every cut made the server read the whole conversation again, and the model lost pages it still needed and fetched them again. Now a run is left whole unless the server refuses a request as too long for the model's context window, and then the older results are cut and the request is sent again. The box in Settings > Scheduler is now "Shorten old tool results early, above (tokens)" and starts at 0 (off); a value saved by an earlier version is not carried over.
+
+### Fixed
+
+- **A page the model no longer had could not be read again.** A shortened result told the model to run the tool again, but a third identical call was refused as a repeat. A result that has been shortened no longer counts, up to five runs of the same call.
+
 ## 0.3.27 - 13-12-2026
 
 ### Changed

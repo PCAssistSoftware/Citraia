@@ -297,19 +297,18 @@ def _limit_boxes(limits: SchedulerSettings, save: Callable[[], None]) -> None:
         f"up to this many times. 0 turns it off. Allowed: {CONTINUES_MIN} to {CONTINUES_MAX}. The default is 2.",
     )
     box(
-        "Shorten old tool results above (tokens)",
-        limits.trim_over_tokens,
+        "Shorten old tool results early, above (tokens)",
+        limits.shorten_over_tokens,
         low=TRIM_MIN,
         high=TRIM_MAX,
         step=10_000,
         marker="job-trim-over",
-        apply=lambda tokens: setattr(limits, "trim_over_tokens", tokens),
-        hint="A long run sends the whole conversation to the model every round, which gets slower as pages pile up "
-        "(minutes of reading before it answers). Once the conversation passes this size, the results of older tool "
-        "calls are cut down to their first part in what the model is sent; the saved chat keeps them whole. The "
-        "newest rounds are kept in full, and the model is told to note down what it needs. Each time, it cuts down "
-        "to about half this size, so it happens rarely (every cut makes the server read the conversation again). "
-        "0 turns it off; a value under 20,000 counts as 20,000. The default is 80,000.",
+        apply=lambda tokens: setattr(limits, "shorten_over_tokens", tokens),
+        hint="Leave this at 0 unless long runs spend minutes reading before the model answers. A run that outgrows "
+        "the model's context window has its older tool results cut down to their first part anyway; the saved chat "
+        "keeps them whole. A size here does it earlier, once the conversation passes it. That costs something: the "
+        "server has to read the conversation again after each cut, and the model may fetch the same pages again. "
+        "A value under 20,000 counts as 20,000. The default is 0.",
     )
     ui.label("Changes apply from the next run and are saved at once.").classes(
         "text-caption lr-muted"
