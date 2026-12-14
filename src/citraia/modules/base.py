@@ -46,6 +46,17 @@ class ChatContext:
     options: Mapping[str, str]
 
 
+@dataclass(frozen=True, slots=True)
+class RunChoices:
+    """What one scheduled job changes about the tools: what it leaves out, and its own search service."""
+
+    off: frozenset[str] = frozenset()  # module config keys, and MCP_PREFIX + id for one MCP server
+    search_engine: str = ""  # "" = the one chosen in Settings
+
+
+MCP_PREFIX = "mcp:"
+
+
 class Module(ABC):
     name: str  # shown in Settings, e.g. "Web search"
     config_key: str  # the key in settings.json's modules.enabled, e.g. "web_search"
@@ -60,6 +71,10 @@ class Module(ABC):
     @property
     def enabled(self) -> bool:
         return self.settings.modules.enabled.get(self.config_key, self.enabled_by_default)
+
+    def for_run(self, choices: RunChoices) -> Module:
+        """This module as one scheduled job sees it: itself, unless the job's choices change how it works."""
+        return self
 
     # (Empty on purpose: a default so simple modules need not write these. The linter's B027 rule
     # warns about empty methods in an abstract class; here it is a deliberate choice.)

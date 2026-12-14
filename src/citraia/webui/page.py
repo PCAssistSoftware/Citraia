@@ -50,7 +50,7 @@ from citraia.chats import (
 )
 from citraia.lemonade.client import LemonadeError
 from citraia.lemonade.events import RequestStats
-from citraia.lemonade.models import ModelInfo
+from citraia.lemonade.models import ModelInfo, loaded_context_sizes
 from citraia.lemonade.selection import (
     ModelSelectionError,
     default_is_missing,
@@ -504,7 +504,11 @@ class ChatPage:
             embedding=[m.id for m in models if m.category == "embedding"],
             image=[m.id for m in models if m.category == "image"],
         )
-        self._context_windows = {m.id: m.context_window for m in models if m.context_window}
+        # What a loaded model was started with wins over its largest size.
+        self._context_windows = {
+            **{m.id: m.context_window for m in models if m.context_window},
+            **loaded_context_sizes(health),
+        }
         if self.conversation.model:  # already chosen on an earlier check: just keep the list fresh
             self._set_model_options(self._picked())
             return
@@ -563,6 +567,7 @@ class ChatPage:
                     )
                 await asyncio.wait({load}, timeout=1)
             await load  # re-raises LemonadeError if the load failed
+            await self._learn_loaded_sizes()
             if not self._gone():
                 self.avatar.brain.set_model_ready(True)
         except LemonadeError as error:
@@ -571,6 +576,14 @@ class ChatPage:
         finally:
             if not self._gone():
                 self.loading_row.set_visibility(False)
+
+    async def _learn_loaded_sizes(self) -> None:
+        """Note the context size a model was just loaded with, without waiting for the next health check."""
+        try:
+            health = await self.context.client.health()
+        except LemonadeError:
+            return  # the next health check will pick it up
+        self._context_windows.update(loaded_context_sizes(health))
 
     def _running_jobs(self) -> list:
         """The scheduled runs going now (empty when the Scheduler module is off or idle)."""

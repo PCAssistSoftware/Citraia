@@ -2,6 +2,17 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.37 - 14-12-2026
+
+### Added
+
+- **Each scheduled job can have its own tools.** The job form lists the modules and MCP servers that are switched on, all ticked; untick what a job does not need and the model is not offered it (and, for Memory, your saved memories stay out of the job). A job can only narrow what is switched on. A server or module added later is ticked for existing jobs.
+- **Each scheduled job can have its own search service**, for example a paid service for a research job while everything else uses your own SearXNG. It is used for both searching and reading pages, and "As set in Settings" keeps the old behaviour.
+
+### Fixed
+
+- The context ring, its breakdown and the automatic summarising of old messages now measure against the context size the model was actually loaded with. Before, they used the largest size the model supports, so for a model loaded with less the percentage read too low and summarising started too late.
+
 ## 0.3.36 - 14-12-2026
 
 ### Changed

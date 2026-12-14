@@ -19,6 +19,7 @@ from citraia.config import Settings
 from citraia.lemonade import ChatEvent, Finished, ReasoningDelta, TextDelta
 from citraia.lemonade.client import LemonadeError
 from citraia.lemonade.events import RequestStats
+from citraia.lemonade.models import Health
 from citraia.storage import Database
 from citraia.terminal.chatloop import ChatLoop
 
@@ -50,6 +51,9 @@ class FakeClient:
 
     async def list_models(self, **kwargs) -> list:
         return []
+
+    async def health(self) -> Health:
+        return Health(status="ok")
 
     async def stream_chat(self, messages, model, **kwargs) -> AsyncIterator[ChatEvent]:
         self.sent.append([dict(m) for m in messages])

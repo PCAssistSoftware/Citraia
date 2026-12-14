@@ -14,6 +14,7 @@ from citraia.chats import ChatRepository
 from citraia.config import Settings
 from citraia.lemonade import ChatEvent, Finished, TextDelta, ToolCall, ToolCallsRequested
 from citraia.lemonade.events import RequestStats
+from citraia.lemonade.models import Health
 from citraia.modules import McpModule, Module, Tool, build_registry
 from citraia.modules.mcp import parse_servers
 from citraia.modules.mcp.connection import RemoteTool
@@ -115,6 +116,9 @@ async def test_the_terminal_asks_before_running_a_tool_that_needs_permission(tmp
 
         async def list_models(self, **kwargs) -> list:
             return []
+
+        async def health(self) -> Health:
+            return Health(status="ok")
 
         async def stream_chat(self, messages, model, **kwargs) -> AsyncIterator[ChatEvent]:
             self.calls += 1

@@ -8,7 +8,13 @@ from nicegui.testing import User
 from citraia.chats import ChatRepository, Conversation
 from citraia.chats.conversation import time_awareness_text
 from citraia.lemonade.client import LemonadeError
-from citraia.lemonade.models import ModelInfo
+from citraia.lemonade.models import (
+    Health,
+    LoadedModel,
+    ModelInfo,
+    RecipeOptions,
+    loaded_context_sizes,
+)
 from citraia.storage import Database
 from citraia.webui.context import AppContext
 from citraia.webui.model_ui import HEADER_PREFIX, compute_breakdown, group_models, is_header
@@ -126,8 +132,6 @@ async def test_the_info_button_shows_catalog_and_live_details_and_every_model(
 async def test_the_info_button_says_so_when_the_model_is_not_loaded(
     user: User, web: AppContext, monkeypatch: pytest.MonkeyPatch
 ):
-    from citraia.lemonade.models import Health
-
     async def nothing_loaded() -> Health:
         return Health(status="ok", model_loaded=None, all_models_loaded=[])
 
@@ -342,3 +346,39 @@ async def test_the_preview_skips_the_modules_when_nothing_is_typed():
 
     assert empty.startswith("Current date/time:") and "Background" not in empty
     assert typed.endswith("Background about otters")
+
+
+# --- the context size a model was loaded with ----------------------------------------------------------------------
+
+
+def _loaded(name: str, ctx_size: int | None) -> Health:
+    options = RecipeOptions(ctx_size=ctx_size)
+    return Health(
+        status="ok", all_models_loaded=[LoadedModel(model_name=name, recipe_options=options)]
+    )
+
+
+def test_only_a_real_context_size_is_taken_from_a_loaded_model():
+    assert loaded_context_sizes(_loaded("m", 4096)) == {"m": 4096}
+    assert loaded_context_sizes(_loaded("m", None)) == {}
+    assert loaded_context_sizes(_loaded("m", -1)) == {}
+    assert loaded_context_sizes(Health(status="ok")) == {}
+
+
+async def test_the_meter_measures_against_the_size_the_model_was_loaded_with(
+    user: User, web: AppContext, monkeypatch: pytest.MonkeyPatch
+):
+    async def loaded_smaller() -> Health:
+        return _loaded("Fake-Chat", 4000)  # the model itself could take 8,000
+
+    monkeypatch.setattr(web.client, "health", loaded_smaller)
+    await user.open("/")
+
+    user.find(marker="message-input").type("What is the capital of France?")
+    user.find(marker="send").click()
+    await user.should_see("Paris.")
+    await user.should_see(marker="context-meter")
+
+    assert box(user, "context-tip").text == (  # type: ignore[attr-defined]
+        "Context used: 25 / 4,000 tokens (1%). Click for the breakdown."
+    )

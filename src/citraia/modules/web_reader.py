@@ -21,11 +21,13 @@ Python ideas used here:
 
 from __future__ import annotations
 
+import copy
+
 import httpx2 as httpx
 
 from citraia.config import Settings
 from citraia.modules import search_engines
-from citraia.modules.base import Module
+from citraia.modules.base import Module, RunChoices
 from citraia.modules.knowledge.webpage import html_to_text
 from citraia.modules.ssrf import FetchError, SafeFetcher
 from citraia.modules.tool import Tool, ToolError, tool_from_function
@@ -78,6 +80,16 @@ class WebReaderModule(Module):
         super().__init__(settings)
         self._fetcher = fetcher or SafeFetcher()
         self._transport = transport  # for the calls to a search service; only tests pass one
+        self.engine_override = (
+            ""  # set on the copy a scheduled job with its own search service uses
+        )
+
+    def for_run(self, choices: RunChoices) -> Module:
+        if not choices.search_engine:
+            return self
+        view = copy.copy(self)
+        view.engine_override = choices.search_engine
+        return view
 
     def get_tools(self) -> list[Tool]:
         tools = [tool_from_function(self.read_webpage)]
@@ -93,7 +105,7 @@ class WebReaderModule(Module):
         """
         url = unwrap_reader_url(url)
         config = self.settings.modules.web_search
-        match config.engine:
+        match self.engine_override or config.engine:
             case "Context.dev":
                 content = await search_engines.context_scrape(config, url, self._transport)
                 return f"{_label(url, 'Context.dev')}\n\n{sanitize_untrusted(content)}"

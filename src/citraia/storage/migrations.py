@@ -215,6 +215,12 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE mcp_servers ADD COLUMN disabled_tools_json TEXT NOT NULL DEFAULT '[]';
     """,
+    # 14: what each scheduled job does without (a JSON list; empty = every tool that is switched on), and its own
+    # search service ("" = the one in Settings)
+    """
+    ALTER TABLE scheduled_jobs ADD COLUMN tools_off_json TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE scheduled_jobs ADD COLUMN search_engine TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

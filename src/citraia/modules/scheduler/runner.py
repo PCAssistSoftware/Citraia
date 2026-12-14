@@ -48,6 +48,7 @@ from citraia.lemonade.events import (
     ToolCallsRequested,
 )
 from citraia.lemonade.selection import ModelSelectionError, pick_chat_model
+from citraia.modules.base import RunChoices
 from citraia.modules.plan import PLAN_TOOL
 from citraia.modules.registry import ModuleRegistry
 from citraia.modules.scheduler.live import LiveRuns
@@ -226,6 +227,10 @@ class JobRunner:
         self._clock = clock
         self.live = LiveRuns()  # the runs going now, for a page that wants to watch one
 
+    def registry(self) -> ModuleRegistry | None:
+        """Every module (``None`` until they have all been built)."""
+        return self._registry()
+
     async def run(self, job: ScheduledJob) -> JobOutcome:
         """Run a job. Its chat is created *first* (tagged ``scheduled`` and ``running``) so it shows in the chat list while
         the job works, which can take minutes; the ``running`` tag is removed however the run ends.
@@ -281,6 +286,8 @@ class JobRunner:
             if (live_run := self.live.get(session.id)) is not None:
                 live_run.model = model  # so the page can tell which model this run is using
             registry = self._registry()
+            if registry is not None:
+                registry = registry.for_run(RunChoices(job.tools_off, job.search_engine))
             conversation = Conversation(
                 client=self._client,
                 repo=self._chats,
@@ -298,7 +305,7 @@ class JobRunner:
             # Nobody is watching a job, so a model that repeats the same call is stopped rather than left to loop.
             conversation.stop_repeated_calls = True
             # Nobody is watching a job, so a plan the model wrote is held to: it is sent back to unfinished steps.
-            conversation.enforce_plan = self._plan_enabled()
+            conversation.enforce_plan = self._plan_enabled() and "plan" not in job.tools_off
             conversation.session = (
                 session  # the messages are saved into the chat that already exists
             )
@@ -316,6 +323,13 @@ class JobRunner:
                 model,
                 config.job_timeout_seconds / 60,
             )
+            if registry is not None and (job.tools_off or job.search_engine):
+                logger.info(
+                    "Job %r: its own tool choices give it %d tools%s",
+                    job.name,
+                    len(registry.schemas()),
+                    f", searching with {job.search_engine}" if job.search_engine else "",
+                )
             beat = asyncio.create_task(record.heartbeat())
 
             def watch(event: object) -> None:

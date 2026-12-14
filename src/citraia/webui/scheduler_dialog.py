@@ -35,6 +35,7 @@ from citraia.modules.scheduler.cron import (
     upcoming,
 )
 from citraia.webui.dialogs import ask_confirm, discard
+from citraia.webui.settings_sections import ENGINES
 
 FREQUENCY_CHOICES = {"daily": "Daily", "weekly": "Weekly", "monthly": "Monthly", "custom": "Custom"}
 # Cron numbers its days from Sunday = 0; the list starts on Monday because that is how most people read a week.
@@ -139,6 +140,14 @@ def build_scheduler(
                 )
                 ui.label(f"Last run: {job.last_status}  {when}{took}").classes(
                     f"text-caption text-{STATUS_COLOURS.get(job.last_status, 'grey')}"
+                )
+            if job.tools_off or job.search_engine:
+                own = ["Has its own tool choices"] if job.tools_off else []
+                if job.search_engine:
+                    own.append(f"searches with {job.search_engine}")
+                text = ", ".join(own)
+                ui.label(text[0].upper() + text[1:] + ".").classes("text-caption lr-muted").mark(
+                    "job-own-tools"
                 )
             if job.allow_unattended_tools:
                 ui.label("May run tools that normally ask permission, without asking.").classes(
@@ -440,6 +449,29 @@ async def edit_job(
                 value=job.model if job else "",
                 label="Model",
             ).classes("w-full")
+            choices = module.tool_choices()
+            off = job.tools_off if job else frozenset()
+            ticks: dict[str, ui.checkbox] = {}
+            engine: ui.select | None = None
+            if choices:
+                ui.label("Tools this job can use").classes("text-subtitle2 q-mt-sm")
+                with ui.row().classes("w-full gap-x-4 gap-y-0"):
+                    for key, label in choices.items():
+                        ticks[key] = ui.checkbox(label, value=key not in off).props("dense")
+                        ticks[key].mark(f"job-tool-{key}")
+                ui.label(
+                    "Untick what this job does not need: fewer tools are quicker for the model to read and harder "
+                    "to get wrong. Only what is switched on in Settings is listed. Unticking Memory also keeps your "
+                    "saved memories out of the job."
+                ).classes("text-caption lr-muted")
+            if "web_search" in choices or "web_reader" in choices:
+                current = module.settings.modules.web_search.engine
+                engine = ui.select(
+                    {"": f"As set in Settings ({current})", **{name: name for name in ENGINES}},
+                    value=job.search_engine if job else "",
+                    label="Search and page-reading service for this job",
+                ).classes("w-full")
+                engine.mark("job-engine")
             unattended = ui.switch(
                 "Allow tools that normally ask permission to run without asking",
                 value=job.allow_unattended_tools if job else False,
@@ -460,6 +492,12 @@ async def edit_job(
         if not await dialog:
             discard(dialog)
             return False
+        # A choice about something switched off just now is not on the form, so it is kept as it was.
+        tools_off = (job.tools_off if job else frozenset()) - choices.keys()
+        tools_off |= {key for key, tick in ticks.items() if not tick.value}
+        search_engine = job.search_engine if job else ""
+        if engine is not None:
+            search_engine = engine.value or ""
         try:
             if job is None:
                 module.add_job(
@@ -468,6 +506,8 @@ async def edit_job(
                     prompt.value or "",
                     model=model.value or "",
                     allow_unattended_tools=bool(unattended.value),
+                    tools_off=tools_off,
+                    search_engine=search_engine,
                 )
             else:
                 module.edit_job(
@@ -477,6 +517,8 @@ async def edit_job(
                     prompt=prompt.value or "",
                     model=model.value or "",
                     allow_unattended_tools=bool(unattended.value),
+                    tools_off=tools_off,
+                    search_engine=search_engine,
                 )
         except (CronError, DuplicateJobError, ValueError) as error:
             ui.notify(str(error), type="negative", multi_line=True, close_button="✕")

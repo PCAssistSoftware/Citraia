@@ -15,6 +15,7 @@ Timestamps are ISO 8601 text in UTC, as everywhere else in this project.
 from __future__ import annotations
 
 import builtins
+import json
 import sqlite3
 import uuid
 from collections.abc import Callable
@@ -46,6 +47,10 @@ class ScheduledJob:
     running_since: datetime | None
     created_at: datetime
     last_duration_seconds: float | None = None  # how long the last run took
+    # What this job does without (see modules/base.py RunChoices). Listing what is off, not what is on, means a
+    # job with nothing listed gets every tool that is switched on, including ones added later.
+    tools_off: frozenset[str] = frozenset()
+    search_engine: str = ""  # "" = the one chosen in Settings
 
 
 def now_utc() -> datetime:
@@ -62,7 +67,8 @@ def _iso(moment: datetime | None) -> str | None:
 
 _SELECT = (
     "SELECT id, name, cron, prompt, enabled, model, allow_unattended_tools, last_run_at, next_run_at,"
-    " last_status, last_session_id, running_since, created_at, last_duration_seconds FROM scheduled_jobs"
+    " last_status, last_session_id, running_since, created_at, last_duration_seconds, tools_off_json,"
+    " search_engine FROM scheduled_jobs"
 )
 
 
@@ -82,6 +88,8 @@ def _from_row(row: sqlite3.Row) -> ScheduledJob:
         running_since=_when(row["running_since"]),
         created_at=datetime.fromisoformat(row["created_at"]),
         last_duration_seconds=row["last_duration_seconds"],
+        tools_off=frozenset(json.loads(row["tools_off_json"])),
+        search_engine=row["search_engine"],
     )
 
 
@@ -99,13 +107,16 @@ class SchedulerRepository:
         *,
         model: str = "",
         allow_unattended_tools: bool = False,
+        tools_off: frozenset[str] = frozenset(),
+        search_engine: str = "",
     ) -> ScheduledJob:
         job_id = str(uuid.uuid4())
         try:
             with self._db.transaction() as conn:
                 conn.execute(
                     "INSERT INTO scheduled_jobs (id, name, cron, prompt, enabled, model,"
-                    " allow_unattended_tools, next_run_at, created_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
+                    " allow_unattended_tools, next_run_at, created_at, tools_off_json, search_engine)"
+                    " VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
                     (
                         job_id,
                         name.strip(),
@@ -115,6 +126,8 @@ class SchedulerRepository:
                         int(allow_unattended_tools),
                         _iso(next_run_at),
                         self._clock().isoformat(),
+                        json.dumps(sorted(tools_off)),
+                        search_engine,
                     ),
                 )
         except sqlite3.IntegrityError as error:  # UNIQUE name
@@ -133,12 +146,15 @@ class SchedulerRepository:
         model: str,
         allow_unattended_tools: bool,
         next_run_at: datetime | None,
+        tools_off: frozenset[str] = frozenset(),
+        search_engine: str = "",
     ) -> None:
         try:
             with self._db.transaction() as conn:
                 conn.execute(
                     "UPDATE scheduled_jobs SET name = ?, cron = ?, prompt = ?, model = ?,"
-                    " allow_unattended_tools = ?, next_run_at = ? WHERE id = ?",
+                    " allow_unattended_tools = ?, next_run_at = ?, tools_off_json = ?, search_engine = ?"
+                    " WHERE id = ?",
                     (
                         name.strip(),
                         cron,
@@ -146,6 +162,8 @@ class SchedulerRepository:
                         model,
                         int(allow_unattended_tools),
                         _iso(next_run_at),
+                        json.dumps(sorted(tools_off)),
+                        search_engine,
                         job_id,
                     ),
                 )

@@ -26,7 +26,7 @@ from collections.abc import Iterable
 
 from citraia.lemonade.events import ToolCall
 from citraia.modules import file_references
-from citraia.modules.base import ChatContext, Module
+from citraia.modules.base import ChatContext, Module, RunChoices
 from citraia.modules.tool import Tool, ToolError, ToolResult, tool_from_function
 
 logger = logging.getLogger(__name__)
@@ -57,6 +57,17 @@ class ModuleRegistry:
     def modules(self) -> list[Module]:
         """Every module, enabled or not (the Settings screen lists these)."""
         return list(self._modules)
+
+    def for_run(self, choices: RunChoices) -> ModuleRegistry:
+        """The registry as one scheduled job sees it. A job can only narrow what is switched on, never add to it.
+
+        A module the job leaves out gives it nothing at all: no tools, and no text added to what the model is told.
+        The modules themselves are the same running ones, so nothing is started or stopped.
+        """
+        if choices == RunChoices():
+            return self
+        modules = [m.for_run(choices) for m in self._modules if m.config_key not in choices.off]
+        return ModuleRegistry(modules, max_output_chars=self.max_output_chars)
 
     # --- lifecycle -------------------------------------------------------------------------------------
 

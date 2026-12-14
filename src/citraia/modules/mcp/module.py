@@ -28,6 +28,7 @@ Python ideas used here:
 from __future__ import annotations
 
 import asyncio
+import copy
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -35,7 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from citraia.config import Settings
-from citraia.modules.base import Module
+from citraia.modules.base import MCP_PREFIX, Module, RunChoices
 from citraia.modules.mcp.connection import McpConnection, RemoteTool, Status
 from citraia.modules.mcp.repository import (
     McpServerConfig,
@@ -88,6 +89,17 @@ class McpModule(Module):
         self._log_dir = log_dir
         self._connections: dict[str, McpConnection] = {}  # by server id
         self._running = False  # between on_startup and on_shutdown
+        self._left_out: frozenset[str] = frozenset()  # server ids a scheduled job does without
+
+    def for_run(self, choices: RunChoices) -> Module:
+        left_out = frozenset(
+            key.removeprefix(MCP_PREFIX) for key in choices.off if key.startswith(MCP_PREFIX)
+        )
+        if not left_out:
+            return self
+        view = copy.copy(self)  # shares the live connections
+        view._left_out = left_out
+        return view
 
     # --- lifecycle (the module hooks) ------------------------------------------------------------------------
 
@@ -206,7 +218,10 @@ class McpModule(Module):
         for connection in self._connections.values():
             if connection.status != "connected":
                 continue
+            # Worked out for every server, so leaving one out never changes another's tool names.
             slug = self._slug_for(connection.config, used)
+            if connection.config.id in self._left_out:
+                continue
             for remote in connection.tools:
                 if remote.name in connection.config.disabled_tools:
                     continue  # switched off in Settings: the model never sees it

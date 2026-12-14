@@ -39,6 +39,7 @@ from citraia.chats import (
 from citraia.config import Settings
 from citraia.lemonade import LemonadeClient
 from citraia.lemonade.client import LemonadeError
+from citraia.lemonade.models import loaded_context_sizes
 from citraia.modules import (
     KnowledgeModule,
     McpModule,
@@ -219,17 +220,20 @@ class ChatLoop:
             )
         if reply and reply.text and was_default_title and self.session:
             self.console.print(Text(f"Saved as: {self.session.title}", style="dim"))
+        await self._learn_context_window()  # the model may only have been loaded by this message
 
     async def _learn_context_window(self) -> None:
         """Find out how much the current model can read at once, so old messages can be summarised in time."""
         try:
             models = await self.client.list_models()
+            health = await self.client.health()
         except LemonadeError:
             return  # no limit known: compaction simply does not trigger
-        for model in models:
-            if model.id == self.model:
-                self.conversation.context_window = model.context_length
-                return
+        # What the model was loaded with wins over its largest size.
+        window = loaded_context_sizes(health).get(self.model)
+        if window is None:
+            window = next((m.context_window for m in models if m.id == self.model), None)
+        self.conversation.context_window = window
 
     # --- commands ---------------------------------------------------------------------------------------
 

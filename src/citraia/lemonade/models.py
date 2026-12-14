@@ -61,6 +61,15 @@ class Health(BaseModel):
         return self.status == "ok"
 
 
+def loaded_context_sizes(health: Health) -> dict[str, int]:
+    """The context size each loaded model was actually started with, which can be less than its largest."""
+    return {
+        m.model_name: m.recipe_options.ctx_size
+        for m in health.all_models_loaded
+        if m.recipe_options and m.recipe_options.ctx_size and m.recipe_options.ctx_size > 0
+    }
+
+
 class GpuStats(BaseModel):
     """One graphics chip in GET /system-stats."""
 

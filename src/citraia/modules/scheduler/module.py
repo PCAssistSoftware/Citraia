@@ -47,7 +47,8 @@ from apscheduler.events import EVENT_JOB_MAX_INSTANCES, EVENT_JOB_MISSED, JobEve
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from citraia.config import Settings
-from citraia.modules.base import Module
+from citraia.modules.base import MCP_PREFIX, Module
+from citraia.modules.mcp.module import McpModule
 from citraia.modules.scheduler import cron
 from citraia.modules.scheduler.repository import (
     DuplicateJobError,
@@ -276,6 +277,8 @@ class SchedulerModule(Module):
         *,
         model: str = "",
         allow_unattended_tools: bool = False,
+        tools_off: frozenset[str] = frozenset(),
+        search_engine: str = "",
     ) -> ScheduledJob:
         """Create a job. Raises ``CronError`` for a bad schedule and ``DuplicateJobError`` for a repeated name."""
         name, prompt = name.strip(), prompt.strip()
@@ -289,6 +292,8 @@ class SchedulerModule(Module):
             cron.next_run(expression, self._clock()),
             model=model,
             allow_unattended_tools=allow_unattended_tools,
+            tools_off=tools_off,
+            search_engine=search_engine,
         )
         self._schedule(job)
         return job
@@ -302,6 +307,8 @@ class SchedulerModule(Module):
         prompt: str,
         model: str,
         allow_unattended_tools: bool,
+        tools_off: frozenset[str] | None = None,  # None leaves the job's choice as it is
+        search_engine: str | None = None,
     ) -> None:
         job = self.repo.get(job_id)
         if job is None:
@@ -318,6 +325,8 @@ class SchedulerModule(Module):
             model=model,
             allow_unattended_tools=allow_unattended_tools,
             next_run_at=next_at,
+            tools_off=job.tools_off if tools_off is None else tools_off,
+            search_engine=job.search_engine if search_engine is None else search_engine,
         )
         edited = self.repo.get(job_id)
         if edited is not None:
@@ -337,6 +346,24 @@ class SchedulerModule(Module):
     def delete_job(self, job_id: str) -> None:
         self._unschedule(job_id)
         self.repo.delete(job_id)
+
+    def tool_choices(self) -> dict[str, str]:
+        """What a job's form can tick: ``{key: label}`` for each switched-on module that has tools, and for each
+        MCP server that is on. The keys are what ``RunChoices.off`` holds."""
+        registry = self._runner.registry()
+        if registry is None:
+            return {}
+        choices: dict[str, str] = {}
+        for module in registry.modules:
+            if not module.enabled:
+                continue
+            if isinstance(module, McpModule):
+                for status in module.statuses():
+                    if status.config.enabled:
+                        choices[f"{MCP_PREFIX}{status.config.id}"] = f"MCP: {status.config.name}"
+            elif module.get_tools():
+                choices[module.config_key] = module.name
+        return choices
 
     # --- tools (so the model can schedule things from a chat) --------------------------------------------------
     #

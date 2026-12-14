@@ -15,11 +15,13 @@ Python ideas used here:
 
 from __future__ import annotations
 
+import copy
+
 import httpx2 as httpx
 
 from citraia.config import Settings
 from citraia.modules import search_engines
-from citraia.modules.base import Module
+from citraia.modules.base import Module, RunChoices
 from citraia.modules.tool import Tool, ToolError, tool_from_function
 from citraia.security import sanitize_untrusted
 
@@ -36,6 +38,16 @@ class WebSearchModule(Module):
     ) -> None:
         super().__init__(settings)
         self._transport = transport  # only tests pass one
+        self.engine_override = (
+            ""  # set on the copy a scheduled job with its own search service uses
+        )
+
+    def for_run(self, choices: RunChoices) -> Module:
+        if not choices.search_engine:
+            return self
+        view = copy.copy(self)
+        view.engine_override = choices.search_engine
+        return view
 
     def get_tools(self) -> list[Tool]:
         return [tool_from_function(self.web_search)]
@@ -60,7 +72,7 @@ class WebSearchModule(Module):
                 f"time_range must be one of {', '.join(TIME_RANGES)} (or left out), not '{time_range}'."
             )
 
-        match config.engine:
+        match self.engine_override or config.engine:
             case "Exa":
                 text = await search_engines.exa_search(config, query, limit, self._transport)
             case "Context.dev":
