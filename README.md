@@ -29,7 +29,7 @@ This is the Python edition, the main one, and it started as a learning project: 
 - **[uv](https://docs.astral.sh/uv/)** or **[pipx](https://pipx.pypa.io/)** for the easiest install (Option 1 below), or **git** (or just a ZIP download) to run from a copy of the source (Option 2)
 - Optional, for the modules that use them:
   - an **embedding model** in Lemonade (for example `Qwen3-Embedding-0.6B-GGUF`) for Memory and Knowledge bases
-  - a web search service: your own [SearXNG](https://docs.searxng.org/), or an API key for Jina, Tavily or Firecrawl
+  - a web search service: your own [SearXNG](https://docs.searxng.org/), or an API key for Exa, Tavily or Firecrawl
   - **Node.js**, for MCP servers that start with `npx`
 
 ## Get it running
@@ -220,7 +220,7 @@ Every capability beyond the chat is a module you switch on or off in **Settings 
 |---|---|
 | **Utilities** | the current time and a calculator |
 | **Plan** | a short checklist (`update_plan`) the assistant writes for a task with several steps and ticks off as it goes, shown live in the Stats panel. Scheduled jobs are held to it: a job that tries to finish with steps still open is sent back to them, and one that still ends with steps open is marked **incomplete** |
-| **Web search** | searches the web through SearXNG, Jina, Tavily or Firecrawl: pick one in Settings. API key boxes (here and for Lemonade) show dots, with an eye button to see what you typed |
+| **Web search** | searches the web through SearXNG, Exa, Tavily or Firecrawl: pick one in Settings. API key boxes (here and for Lemonade) show dots, with an eye button to see what you typed |
 | **Web reader** | reads one page (the direct reader refuses private network addresses and checks every redirect), or crawls a site when a Firecrawl key is set |
 | **File system** | reads and writes files in a workspace folder and any extra folders you allow; writes ask first and show what will change |
 | **Coder** | finds, searches, outlines, reads and edits the files of a project folder; edits must match exactly once, are syntax-checked (Python, C#, JSON, TOML, XML; Visual Basic gets a warning) and show a diff before you approve them |
@@ -295,7 +295,7 @@ of libraries is in `pyproject.toml`.
 ## Status and known limits
 
 - The code has an automated test suite (it needs no server) and is checked with `ruff`, `mypy`, `bandit` and `pip-audit`; `scripts/audit.ps1` runs every check in one go on Windows
-- All four search services (SearXNG, Jina, Tavily and Firecrawl) have been tried against the real services
+- The SearXNG, Tavily and Firecrawl search services have been tried against the real services
 - The launcher script `citraia.sh` has been run on Linux and under Git Bash on Windows; macOS is not yet tested
 - The database is the Python edition's own design: its data folder is not interchangeable with the .NET editions'
 

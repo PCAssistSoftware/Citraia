@@ -1,12 +1,12 @@
 """The search and page-reading services behind the Web search and Web reader modules.
 
 The model sees one stable tool (``web_search``, ``read_webpage``); *which service answers* is a setting, so adding another
-provider never means a new tool. Four are supported, as in the .NET editions:
+provider never means a new tool. Four are supported:
 
 | Engine | Search | Read a page | Needs |
 |---|---|---|---|
 | SearXNG | yes | direct fetch (the web reader's own, SSRF-protected) | your own SearXNG server, no key |
-| Jina | ``s.jina.ai`` | ``r.jina.ai`` | a key for search; reading works without one at a lower rate |
+| Exa | ``/search`` | direct fetch, as for SearXNG | an API key |
 | Tavily | ``/search`` | ``/extract`` | an API key |
 | Firecrawl | ``/v2/search`` | ``/v2/scrape`` (renders JavaScript), plus ``/v2/crawl`` | an API key |
 
@@ -27,6 +27,7 @@ Python ideas used here:
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 
 import httpx2 as httpx
@@ -37,9 +38,11 @@ from citraia.modules.tool import ToolError
 REQUEST_TIMEOUT_SECONDS = 30.0
 SNIPPET_CHARS = 400
 SEARCH_LIMIT = 5
+# How much of each page Exa may send back with a result: the passages it judges relevant to the query. Enough to
+# show a date in its context without one search filling a small model's memory.
+EXA_PASSAGE_CHARS = 2000
 
-JINA_SEARCH_URL = "https://s.jina.ai/"
-JINA_READER_URL = "https://r.jina.ai/"
+EXA_URL = "https://api.exa.ai"
 TAVILY_URL = "https://api.tavily.com"
 FIRECRAWL_URL = "https://api.firecrawl.dev"
 
@@ -145,34 +148,57 @@ async def searxng_search(
     return f"No results for '{query}'."
 
 
-# --- Jina ------------------------------------------------------------------------------------------------------
+# --- Exa -------------------------------------------------------------------------------------------------------
+
+# "site:example.com" written into a query. Exa does not read it as an operator: it takes the sites as a list of
+# their own, so they are moved there and the tool works the same way whichever service answers.
+SITE_OPERATOR = re.compile(r"(?<!\S)site:(\S+)", re.IGNORECASE)
 
 
-def _jina_headers(config: WebSearchSettings) -> dict[str, str]:
-    return {"Authorization": f"Bearer {config.jina_api_key}"} if config.jina_api_key.strip() else {}
+def _split_sites(query: str) -> tuple[str, list[str]]:
+    sites = SITE_OPERATOR.findall(query)
+    rest = " ".join(SITE_OPERATOR.sub(" ", query).split())
+    # a query that was nothing but "site:..." still needs words to search for
+    return (rest or query, [re.sub(r"^https?://", "", site).rstrip("/") for site in sites])
 
 
-async def jina_search(
-    config: WebSearchSettings, query: str, transport: httpx.AsyncBaseTransport | None = None
+def _format_exa(results: list[dict[str, Any]]) -> str:
+    blocks = []
+    for number, item in enumerate(results, start=1):
+        title = " ".join((item.get("title") or "(no title)").split())
+        lines = [f"{number}. {title}", f"   {item.get('url', '')}"]
+        if published := (item.get("publishedDate") or "")[:10]:
+            lines.append(f"   Published: {published}")
+        # Line breaks inside a passage are kept: listings and schedules are read line by line.
+        passages = [p.strip() for p in item.get("highlights") or [] if p and p.strip()]
+        if passages:
+            lines.append("\n...\n".join(passages))
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+async def exa_search(
+    config: WebSearchSettings,
+    query: str,
+    limit: int,
+    transport: httpx.AsyncBaseTransport | None = None,
 ) -> str:
+    if not config.exa_api_key.strip():
+        raise ToolError("Exa needs an API key: add it in Settings > Web search.")
+    words, sites = _split_sites(query)
+    body: dict[str, Any] = {
+        "query": words,
+        "numResults": limit,
+        "contents": {"highlights": {"maxCharacters": EXA_PASSAGE_CHARS}},
+    }
+    if sites:
+        body["includeDomains"] = sites
     response = await _request(
-        "GET", JINA_SEARCH_URL, service="Jina", transport=transport,
-        params={"q": query}, headers=_jina_headers(config),
+        "POST", f"{EXA_URL}/search", service="Exa", transport=transport,
+        json=body, headers={"x-api-key": config.exa_api_key.strip()},
     )  # fmt: skip
-    return response.text
-
-
-async def jina_read(
-    config: WebSearchSettings, url: str, transport: httpx.AsyncBaseTransport | None = None
-) -> str:
-    response = await _request(
-        "GET",
-        JINA_READER_URL + url,
-        service="Jina",
-        transport=transport,
-        headers=_jina_headers(config),
-    )
-    return response.text
+    results = _json(response, "Exa").get("results") or []
+    return _format_exa(results) or f"No results for '{query}'."
 
 
 # --- Tavily ----------------------------------------------------------------------------------------------------

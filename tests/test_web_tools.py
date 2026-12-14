@@ -355,36 +355,85 @@ async def test_searxng_failures_are_explained():
         await search_engines.searxng_search(config, "x", 5, None, httpx.MockTransport(unreachable))
 
 
-async def test_jina_sends_the_key_only_when_there_is_one_and_returns_the_text_as_it_is():
+async def test_exa_sends_the_key_and_shows_each_result_with_its_date_and_passages():
     seen: list[httpx.Request] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, text="clean llm-ready text")
+        return json_response(
+            {
+                "results": [
+                    {
+                        "title": "Otter  diary",
+                        "url": "https://otters.example/a",
+                        "publishedDate": "2026-11-30T14:25:24.000Z",
+                        "highlights": [
+                            "1 December - otters\n2 December - more otters",
+                            " ",
+                            "Later on",
+                        ],
+                    },
+                    {"title": None, "url": "https://otters.example/b"},
+                ]
+            }
+        )
 
-    transport = httpx.MockTransport(handle)
-    keyed = WebSearchSettings(jina_api_key="jk")
-    assert await search_engines.jina_search(keyed, "otters", transport) == "clean llm-ready text"
-    assert (
-        await search_engines.jina_read(WebSearchSettings(), "https://example.com/a", transport)
-        == "clean llm-ready text"
+    config = WebSearchSettings(engine="Exa", exa_api_key=" ek ")
+    text = await search_engines.exa_search(config, "otters", 3, httpx.MockTransport(handle))
+
+    assert str(seen[0].url) == "https://api.exa.ai/search" and seen[0].headers["x-api-key"] == "ek"
+    assert json.loads(seen[0].content) == {
+        "query": "otters",
+        "numResults": 3,
+        "contents": {"highlights": {"maxCharacters": search_engines.EXA_PASSAGE_CHARS}},
+    }
+    assert text.startswith(
+        "1. Otter diary\n   https://otters.example/a\n   Published: 2026-11-30\n"
     )
-
-    assert seen[0].url.host == "s.jina.ai" and dict(seen[0].url.params) == {"q": "otters"}
-    assert seen[0].headers["authorization"] == "Bearer jk"
-    assert (
-        str(seen[1].url) == "https://r.jina.ai/https://example.com/a"
-        and "authorization" not in seen[1].headers
-    )
+    assert "1 December - otters\n2 December - more otters\n...\nLater on" in text
+    assert text.endswith("2. (no title)\n   https://otters.example/b")
 
 
-async def test_jina_errors_include_what_the_service_said():
+@pytest.mark.parametrize(
+    ("query", "words", "sites"),
+    [
+        ("site:otters.example diary", "diary", ["otters.example"]),
+        ("diary SITE:https://otters.example/news/ 2027", "diary 2027", ["otters.example/news"]),
+        ("site:otters.example", "site:otters.example", ["otters.example"]),
+        ("a website: review", "a website: review", None),
+    ],
+)
+async def test_exa_takes_sites_out_of_the_query_and_sends_them_as_a_list(query, words, sites):
+    bodies: list[dict] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return json_response({"results": []})
+
+    config = WebSearchSettings(exa_api_key="ek")
+    text = await search_engines.exa_search(config, query, 5, httpx.MockTransport(handle))
+
+    assert bodies[0]["query"] == words and bodies[0].get("includeDomains") == sites
+    assert text == f"No results for '{query}'."
+
+
+async def test_exa_says_when_the_key_is_missing_or_refused():
+    with pytest.raises(ToolError, match="Exa needs an API key"):
+        await search_engines.exa_search(WebSearchSettings(), "x", 5)
     transport = httpx.MockTransport(
-        lambda r: httpx.Response(401, text='{"message": "A key is required for search"}')
+        lambda r: httpx.Response(402, text='{"error": "You have run out of credits"}')
+    )
+    with pytest.raises(ToolError, match=r"Exa returned 402: .*run out of credits"):
+        await search_engines.exa_search(WebSearchSettings(exa_api_key="ek"), "x", 5, transport)
+
+
+def test_a_settings_file_naming_a_service_no_longer_offered_still_loads():
+    settings = Settings.model_validate_json(
+        '{"modules": {"web_search": {"engine": "Jina", "jina_api_key": "old"}}}'
     )
 
-    with pytest.raises(ToolError, match=r"Jina returned 401: .*key is required"):
-        await search_engines.jina_search(WebSearchSettings(), "x", transport)
+    assert settings.modules.web_search.engine == "SearXNG"
+    assert "jina" not in settings.model_dump_json().lower()
 
 
 async def test_tavily_search_shows_the_answer_and_the_results_and_extract_returns_the_page():
@@ -573,8 +622,8 @@ def settings_with(**kwargs) -> Settings:
 async def test_web_search_uses_the_engine_chosen_in_settings():
     def handle(request: httpx.Request) -> httpx.Response:
         host = request.url.host
-        if host == "s.jina.ai":
-            return httpx.Response(200, text="from jina")
+        if host == "api.exa.ai":
+            return json_response({"results": [{"title": "from exa", "url": "u"}]})
         if host == "api.tavily.com":
             return json_response({"answer": "from tavily", "results": []})
         if host == "api.firecrawl.dev":
@@ -584,13 +633,13 @@ async def test_web_search_uses_the_engine_chosen_in_settings():
         return json_response({"results": [{"title": "from searxng", "url": "u", "content": ""}]})
 
     transport = httpx.MockTransport(handle)
-    keys = {"jina_api_key": "j", "tavily_api_key": "t", "firecrawl_api_key": "f"}
+    keys = {"exa_api_key": "e", "tavily_api_key": "t", "firecrawl_api_key": "f"}
     answers = {}
-    for engine in ("SearXNG", "Jina", "Tavily", "Firecrawl"):
+    for engine in ("SearXNG", "Exa", "Tavily", "Firecrawl"):
         module = WebSearchModule(settings_with(engine=engine, **keys), transport=transport)
         answers[engine] = await module.web_search("otters")
 
-    assert "from searxng" in answers["SearXNG"] and answers["Jina"] == "from jina"
+    assert "from searxng" in answers["SearXNG"] and "from exa" in answers["Exa"]
     assert "from tavily" in answers["Tavily"] and "from firecrawl" in answers["Firecrawl"]
 
 
@@ -703,16 +752,13 @@ async def test_read_webpage_cleans_the_text_it_returns():
 
 async def test_the_other_engines_read_pages_through_their_own_service_and_label_it():
     def handle(request: httpx.Request) -> httpx.Response:
-        if request.url.host == "r.jina.ai":
-            return httpx.Response(200, text="jina text")
         if request.url.path == "/extract":
             return json_response({"results": [{"url": "u", "raw_content": "tavily text"}]})
         return json_response({"data": {"markdown": "firecrawl text"}})
 
     transport = httpx.MockTransport(handle)
-    keys = {"jina_api_key": "j", "tavily_api_key": "t", "firecrawl_api_key": "f"}
+    keys = {"tavily_api_key": "t", "firecrawl_api_key": "f"}
     for engine, expected, via in (
-        ("Jina", "jina text", "Jina Reader"),
         ("Tavily", "tavily text", "Tavily Extract"),
         ("Firecrawl", "firecrawl text", "Firecrawl"),
     ):
@@ -721,6 +767,14 @@ async def test_the_other_engines_read_pages_through_their_own_service_and_label_
         text = await module.read_webpage("http://pages.example/a")
 
         assert expected in text and f"via {via}" in text and text.startswith("[Untrusted content")
+
+
+async def test_with_exa_a_page_is_still_fetched_directly():
+    module = reader(engine_settings={"engine": "Exa", "exa_api_key": "ek"})
+
+    text = await module.read_webpage("http://pages.example/otters")
+
+    assert "Otters hold hands" in text and " via " not in text.splitlines()[0]
 
 
 async def test_crawl_website_is_offered_only_when_a_firecrawl_key_is_set_and_labels_its_result():
@@ -809,7 +863,7 @@ async def test_a_page_longer_than_one_piece_is_read_on_to_the_end_through_read_m
     assert [w for w in found if w[4:].isdigit()] == [f"item{n:04d}" for n in range(1, 2001)]
 
 
-# --- a Jina prefix the model made up ---------------------------------------------------------------------------------------------
+# --- a reader prefix the model made up ---------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -822,7 +876,7 @@ async def test_a_page_longer_than_one_piece_is_read_on_to_the_end_through_read_m
         ("https://r.jina.ai/about", "https://r.jina.ai/about"),  # not a wrapped address: left alone
     ],
 )
-def test_a_jina_reader_prefix_is_taken_off_an_address(given: str, expected: str):
+def test_a_reader_prefix_is_taken_off_an_address(given: str, expected: str):
     from citraia.modules.web_reader import unwrap_reader_url
 
     assert unwrap_reader_url(given) == expected

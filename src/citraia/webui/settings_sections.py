@@ -407,7 +407,7 @@ def build_storage(data_dir: Path) -> Applier:
 
 ENGINES = {
     "SearXNG": "SearXNG (your own server, no key; pages are fetched directly)",
-    "Jina": "Jina (s.jina.ai and r.jina.ai)",
+    "Exa": "Exa (needs a key; pages are fetched directly)",
     "Tavily": "Tavily (needs an API key)",
     "Firecrawl": "Firecrawl (needs an API key; reads JavaScript pages and can crawl a site)",
 }
@@ -435,17 +435,18 @@ def build_web_search(
     _note("Needs the JSON output format switched on (search.formats in its settings.yml).")
     results = (
         ui.number(
-            "Results per search (SearXNG)", value=config_.max_results, min=1, max=20, precision=0
+            "Results per search (SearXNG and Exa)",
+            value=config_.max_results,
+            min=1,
+            max=20,
+            precision=0,
         )
         .props("outlined dense")
         .classes("w-full")
         .mark("websearch-results")
     )
-    jina = secret_input(
-        "Jina API key (optional: reading works without one at a lower rate, searching needs one)",
-        config_.jina_api_key,
-    )
-    jina.classes("w-full").mark("websearch-jina-key")
+    exa = secret_input("Exa API key", config_.exa_api_key)
+    exa.classes("w-full").mark("websearch-exa-key")
     tavily = secret_input("Tavily API key", config_.tavily_api_key)
     tavily.classes("w-full").mark("websearch-tavily-key")
     firecrawl = secret_input(
@@ -462,7 +463,7 @@ def build_web_search(
         config_.engine = engine.value
         config_.searxng_url = url.value or ""
         config_.max_results = int(results.value or config_.max_results)
-        config_.jina_api_key = (jina.value or "").strip()
+        config_.exa_api_key = (exa.value or "").strip()
         config_.tavily_api_key = (tavily.value or "").strip()
         config_.firecrawl_api_key = (firecrawl.value or "").strip()
         return None

@@ -2,6 +2,16 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.32 - 14-12-2026
+
+### Added
+
+- **Exa as a search service.** Pick it under Settings > Web search and add your Exa API key. Each result comes with the page's published date and the passages that match the search, and `site:` in a query is passed to Exa as a list of sites. Pages are still read directly.
+
+### Removed
+
+- **Jina is no longer offered.** A setup that used it changes to SearXNG, and the stored Jina key is dropped the next time settings are saved.
+
 ## 0.3.31 - 14-12-2026
 
 ### Fixed

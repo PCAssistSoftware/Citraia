@@ -3,9 +3,9 @@
 ``read_webpage(url)`` is for a page the model already has the address of (often one found by ``web_search``). Which
 service reads it follows the engine chosen under Web search in Settings:
 
-* **SearXNG** (the default): the page is fetched directly, by ``SafeFetcher``, and reduced to its readable text. Direct
+* **SearXNG** (the default) and **Exa**: the page is fetched directly, by ``SafeFetcher``, and reduced to its readable text. Direct
   fetching is protected against SSRF (see ``ssrf.py``), so the model cannot be talked into reading your own network.
-* **Jina** (``r.jina.ai``), **Tavily** (``/extract``) or **Firecrawl** (``/scrape``, which also runs the page's JavaScript):
+* **Tavily** (``/extract``) or **Firecrawl** (``/scrape``, which also runs the page's JavaScript):
   the service fetches it and returns clean text.
 
 ``crawl_website`` appears only when a Firecrawl key is set, because walking many pages is something the other services do not
@@ -34,9 +34,9 @@ from citraia.security import sanitize_untrusted
 BOILERPLATE_TAGS = frozenset({"nav", "footer", "header"})
 
 
-# A model that knows Jina's reader sometimes writes the page's address as ``https://r.jina.ai/<address>`` whatever
-# service is set up. Another service rejects that as an invalid address, and the direct fetch would read Jina's page
-# instead of the real one, so the prefix is taken off and the real address is used.
+# A model that knows the public reader at r.jina.ai sometimes writes a page's address with that in front,
+# whatever service is set up. Another service rejects that as an invalid address, and the direct fetch would
+# read that reader's page instead of the real one, so the prefix is taken off and the real address is used.
 READER_PREFIXES = ("https://r.jina.ai/", "http://r.jina.ai/")
 
 
@@ -62,7 +62,7 @@ class WebReaderModule(Module):
     name = "Web reader"
     config_key = "web_reader"
     description = (
-        "Fetches and reads a specific web page's text. The service (direct fetch, Jina, Tavily or Firecrawl for "
+        "Fetches and reads a specific web page's text. The service (direct fetch, Tavily or Firecrawl for "
         "JavaScript-rendered pages) follows the engine chosen in the Web search section of Settings. Also offers "
         "crawl_website when a Firecrawl API key is set."
     )
@@ -76,7 +76,7 @@ class WebReaderModule(Module):
     ) -> None:
         super().__init__(settings)
         self._fetcher = fetcher or SafeFetcher()
-        self._transport = transport  # for the Jina, Tavily and Firecrawl calls; only tests pass one
+        self._transport = transport  # for the Tavily and Firecrawl calls; only tests pass one
 
     def get_tools(self) -> list[Tool]:
         tools = [tool_from_function(self.read_webpage)]
@@ -93,9 +93,6 @@ class WebReaderModule(Module):
         url = unwrap_reader_url(url)
         config = self.settings.modules.web_search
         match config.engine:
-            case "Jina":
-                content = await search_engines.jina_read(config, url, self._transport)
-                return f"{_label(url, 'Jina Reader')}\n\n{sanitize_untrusted(content)}"
             case "Tavily":
                 content = await search_engines.tavily_extract(config, url, self._transport)
                 return f"{_label(url, 'Tavily Extract')}\n\n{sanitize_untrusted(content)}"

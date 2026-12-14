@@ -137,11 +137,17 @@ class WebSearchSettings(BaseModel):
     searxng_url: str = "http://localhost:8888/"
     max_results: int = Field(default=5, ge=1, le=20)
     # Which service answers web_search and read_webpage. SearXNG is the default and reads pages by fetching them directly.
-    engine: Literal["SearXNG", "Jina", "Tavily", "Firecrawl"] = "SearXNG"
-    # Optional for Jina (reading works without one at a lower rate; searching needs one). Required for Tavily and Firecrawl.
-    jina_api_key: str = ""
+    engine: Literal["SearXNG", "Exa", "Tavily", "Firecrawl"] = "SearXNG"
+    # Exa, Tavily and Firecrawl each need their own key.
+    exa_api_key: str = ""
     tavily_api_key: str = ""
     firecrawl_api_key: str = ""  # also switches on the crawl_website tool
+
+    @field_validator("engine", mode="before")
+    @classmethod
+    def _replace_a_retired_engine(cls, value: object) -> object:
+        # Jina was offered up to 0.3.31. A settings file that still names it must load, not be refused.
+        return "SearXNG" if value == "Jina" else value
 
 
 class FileSystemSettings(BaseModel):
