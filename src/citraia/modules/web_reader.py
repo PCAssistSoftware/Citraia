@@ -5,7 +5,8 @@ service reads it follows the engine chosen under Web search in Settings:
 
 * **SearXNG** (the default) and **Exa**: the page is fetched directly, by ``SafeFetcher``, and reduced to its readable text. Direct
   fetching is protected against SSRF (see ``ssrf.py``), so the model cannot be talked into reading your own network.
-* **Tavily** (``/extract``) or **Firecrawl** (``/scrape``, which also runs the page's JavaScript):
+* **Context.dev** (``/web/scrape``), **Tavily** (``/extract``) or **Firecrawl** (``/scrape``); Context.dev and Firecrawl
+  also run the page's JavaScript:
   the service fetches it and returns clean text.
 
 ``crawl_website`` appears only when a Firecrawl key is set, because walking many pages is something the other services do not
@@ -62,7 +63,7 @@ class WebReaderModule(Module):
     name = "Web reader"
     config_key = "web_reader"
     description = (
-        "Fetches and reads a specific web page's text. The service (direct fetch, Tavily or Firecrawl for "
+        "Fetches and reads a specific web page's text. The service (direct fetch, or Context.dev, Tavily or Firecrawl for "
         "JavaScript-rendered pages) follows the engine chosen in the Web search section of Settings. Also offers "
         "crawl_website when a Firecrawl API key is set."
     )
@@ -76,7 +77,7 @@ class WebReaderModule(Module):
     ) -> None:
         super().__init__(settings)
         self._fetcher = fetcher or SafeFetcher()
-        self._transport = transport  # for the Tavily and Firecrawl calls; only tests pass one
+        self._transport = transport  # for the calls to a search service; only tests pass one
 
     def get_tools(self) -> list[Tool]:
         tools = [tool_from_function(self.read_webpage)]
@@ -93,6 +94,9 @@ class WebReaderModule(Module):
         url = unwrap_reader_url(url)
         config = self.settings.modules.web_search
         match config.engine:
+            case "Context.dev":
+                content = await search_engines.context_scrape(config, url, self._transport)
+                return f"{_label(url, 'Context.dev')}\n\n{sanitize_untrusted(content)}"
             case "Tavily":
                 content = await search_engines.tavily_extract(config, url, self._transport)
                 return f"{_label(url, 'Tavily Extract')}\n\n{sanitize_untrusted(content)}"

@@ -1,12 +1,13 @@
 """The search and page-reading services behind the Web search and Web reader modules.
 
 The model sees one stable tool (``web_search``, ``read_webpage``); *which service answers* is a setting, so adding another
-provider never means a new tool. Four are supported:
+provider never means a new tool. Five are supported:
 
 | Engine | Search | Read a page | Needs |
 |---|---|---|---|
 | SearXNG | yes | direct fetch (the web reader's own, SSRF-protected) | your own SearXNG server, no key |
 | Exa | ``/search`` | direct fetch, as for SearXNG | an API key |
+| Context.dev | ``/web/search`` | ``/web/scrape`` | an API key |
 | Tavily | ``/search`` | ``/extract`` | an API key |
 | Firecrawl | ``/v2/search`` | ``/v2/scrape`` (renders JavaScript), plus ``/v2/crawl`` | an API key |
 
@@ -38,11 +39,24 @@ from citraia.modules.tool import ToolError
 REQUEST_TIMEOUT_SECONDS = 30.0
 SNIPPET_CHARS = 400
 SEARCH_LIMIT = 5
-# How much of each page Exa may send back with a result: the passages it judges relevant to the query. Enough to
-# show a date in its context without one search filling a small model's memory.
-EXA_PASSAGE_CHARS = 2000
+# How much of each page Exa or Context.dev may send back with a result: the passages judged relevant to the query.
+# Enough to show a date in its context without one search filling a small model's memory.
+PASSAGE_CHARS = 2000
 
 EXA_URL = "https://api.exa.ai"
+CONTEXT_URL = "https://api.context.dev/v1"
+# Context.dev opens the pages while the request waits (running their JavaScript), so it is given longer.
+CONTEXT_TIMEOUT_SECONDS = 90
+# A page it has read before may be handed back from its cache if it is no older than this. Its own default is
+# three days, too old for listings and schedules.
+CONTEXT_MAX_AGE_MS = 60 * 60 * 1000
+# The tool's time_range in Context.dev's words.
+CONTEXT_FRESHNESS = {
+    "day": "last_24_hours",
+    "week": "last_week",
+    "month": "last_month",
+    "year": "last_year",
+}
 TAVILY_URL = "https://api.tavily.com"
 FIRECRAWL_URL = "https://api.firecrawl.dev"
 
@@ -150,8 +164,8 @@ async def searxng_search(
 
 # --- Exa -------------------------------------------------------------------------------------------------------
 
-# "site:example.com" written into a query. Exa does not read it as an operator: it takes the sites as a list of
-# their own, so they are moved there and the tool works the same way whichever service answers.
+# "site:example.com" written into a query. Exa and Context.dev do not read it as an operator: they take the sites as
+# a list of their own, so they are moved there and the tool works the same way whichever service answers.
 SITE_OPERATOR = re.compile(r"(?<!\S)site:(\S+)", re.IGNORECASE)
 
 
@@ -189,7 +203,7 @@ async def exa_search(
     body: dict[str, Any] = {
         "query": words,
         "numResults": limit,
-        "contents": {"highlights": {"maxCharacters": EXA_PASSAGE_CHARS}},
+        "contents": {"highlights": {"maxCharacters": PASSAGE_CHARS}},
     }
     if sites:
         body["includeDomains"] = sites
@@ -199,6 +213,83 @@ async def exa_search(
     )  # fmt: skip
     results = _json(response, "Exa").get("results") or []
     return _format_exa(results) or f"No results for '{query}'."
+
+
+# --- Context.dev -----------------------------------------------------------------------------------------------
+
+
+def _context_headers(config: WebSearchSettings) -> dict[str, str]:
+    if not config.context_api_key.strip():
+        raise ToolError("Context.dev needs an API key: add it in Settings > Web search.")
+    return {"Authorization": f"Bearer {config.context_api_key.strip()}"}
+
+
+def _format_context(results: list[dict[str, Any]]) -> str:
+    blocks = []
+    for number, item in enumerate(results, start=1):
+        title = " ".join((item.get("title") or "(no title)").split())
+        lines = [f"{number}. {title}", f"   {item.get('url', '')}"]
+        passages = (item.get("highlights") or {}).get("highlights") or []
+        passages = [p.strip() for p in passages if p and p.strip()]
+        if passages:
+            lines.append("\n...\n".join(passages))
+        elif description := " ".join((item.get("description") or "").split()):
+            lines.append(
+                f"   {description}"
+            )  # the page could not be read in time: keep the engine's snippet
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+async def context_search(
+    config: WebSearchSettings,
+    query: str,
+    limit: int,
+    time_range: str | None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> str:
+    headers = _context_headers(config)
+    words, sites = _split_sites(query)
+    body: dict[str, Any] = {
+        "query": words,
+        "numResults": limit,
+        "highlightsOptions": {"enabled": True, "maxCharacters": PASSAGE_CHARS},
+    }
+    if sites:
+        body["includeDomains"] = [
+            site.split("/")[0] for site in sites
+        ]  # it takes domains, not paths
+    if time_range:
+        body["freshness"] = CONTEXT_FRESHNESS[time_range]
+    response = await _request(
+        "POST", f"{CONTEXT_URL}/web/search", service="Context.dev", transport=transport,
+        json=body, headers=headers, timeout=CONTEXT_TIMEOUT_SECONDS,
+    )  # fmt: skip
+    results = _json(response, "Context.dev").get("results") or []
+    return _format_context(results) or f"No results for '{query}'."
+
+
+async def context_scrape(
+    config: WebSearchSettings, url: str, transport: httpx.AsyncBaseTransport | None = None
+) -> str:
+    body = {
+        "url": url,
+        "formats": {"markdown": True},
+        "markdownParams": {
+            "includeLinks": False
+        },  # the direct reader gives no link addresses either
+        "maxAgeMs": CONTEXT_MAX_AGE_MS,
+    }
+    response = await _request(
+        "POST", f"{CONTEXT_URL}/web/scrape", service="Context.dev", transport=transport,
+        json=body, headers=_context_headers(config), timeout=CONTEXT_TIMEOUT_SECONDS,
+    )  # fmt: skip
+    page = _json(response, "Context.dev").get("markdown") or {}
+    content = (page.get("data") or "").strip()
+    if not content:
+        reason = page.get("message") or page.get("error_code") or "it returned no text"
+        raise ToolError(f"Context.dev could not read '{url}': {reason}")
+    return content
 
 
 # --- Tavily ----------------------------------------------------------------------------------------------------

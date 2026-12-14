@@ -408,6 +408,7 @@ def build_storage(data_dir: Path) -> Applier:
 ENGINES = {
     "SearXNG": "SearXNG (your own server, no key; pages are fetched directly)",
     "Exa": "Exa (needs a key; pages are fetched directly)",
+    "Context.dev": "Context.dev (needs a key; also reads pages)",
     "Tavily": "Tavily (needs an API key)",
     "Firecrawl": "Firecrawl (needs an API key; reads JavaScript pages and can crawl a site)",
 }
@@ -435,7 +436,7 @@ def build_web_search(
     _note("Needs the JSON output format switched on (search.formats in its settings.yml).")
     results = (
         ui.number(
-            "Results per search (SearXNG and Exa)",
+            "Results per search (SearXNG, Exa and Context.dev)",
             value=config_.max_results,
             min=1,
             max=20,
@@ -447,6 +448,8 @@ def build_web_search(
     )
     exa = secret_input("Exa API key", config_.exa_api_key)
     exa.classes("w-full").mark("websearch-exa-key")
+    context = secret_input("Context.dev API key", config_.context_api_key)
+    context.classes("w-full").mark("websearch-context-key")
     tavily = secret_input("Tavily API key", config_.tavily_api_key)
     tavily.classes("w-full").mark("websearch-tavily-key")
     firecrawl = secret_input(
@@ -464,6 +467,7 @@ def build_web_search(
         config_.searxng_url = url.value or ""
         config_.max_results = int(results.value or config_.max_results)
         config_.exa_api_key = (exa.value or "").strip()
+        config_.context_api_key = (context.value or "").strip()
         config_.tavily_api_key = (tavily.value or "").strip()
         config_.firecrawl_api_key = (firecrawl.value or "").strip()
         return None

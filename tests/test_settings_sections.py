@@ -91,6 +91,7 @@ async def test_api_key_boxes_are_hidden_but_have_a_button_to_show_what_was_typed
     for marker in (
         "lemonade-key",
         "websearch-exa-key",
+        "websearch-context-key",
         "websearch-tavily-key",
         "websearch-firecrawl-key",
     ):
@@ -146,12 +147,19 @@ async def test_the_web_search_section_picks_the_engine_and_stores_the_keys(
     await open_section(user, "web_search")
     await user.should_see("Search and page-reading service")
     assert box(user, "websearch-engine").value == "SearXNG"
-    assert set(box(user, "websearch-engine").options) == {"SearXNG", "Exa", "Tavily", "Firecrawl"}  # type: ignore[attr-defined]
+    assert set(box(user, "websearch-engine").options) == {
+        "SearXNG",
+        "Exa",
+        "Context.dev",
+        "Tavily",
+        "Firecrawl",
+    }  # type: ignore[attr-defined]
 
     box(user, "websearch-engine").value = "Firecrawl"
     box(user, "websearch-url").value = "http://searx.local:8888/"
     box(user, "websearch-results").value = 8
     box(user, "websearch-exa-key").value = " ek "
+    box(user, "websearch-context-key").value = " ck "
     box(user, "websearch-tavily-key").value = "tk"
     box(user, "websearch-firecrawl-key").value = "fk"
     await save(user)
@@ -167,6 +175,7 @@ async def test_the_web_search_section_picks_the_engine_and_stores_the_keys(
         "tk",
         "fk",
     )
+    assert config.context_api_key == "ck"
     assert saved_settings(web)["modules"]["web_search"]["engine"] == "Firecrawl"
     reader = next(m for m in web.modules.modules if m.config_key == "web_reader")  # type: ignore[union-attr]
     assert "crawl_website" in [

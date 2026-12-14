@@ -1,6 +1,6 @@
 """The Web search module: answer ``web_search`` from the search service chosen in Settings.
 
-The model always sees the same tool; which service runs it (SearXNG, Exa, Tavily or Firecrawl) is a setting, so trying
+The model always sees the same tool; which service runs it (SearXNG, Exa, Context.dev, Tavily or Firecrawl) is a setting, so trying
 another provider never means a new tool. The services themselves are in ``search_engines.py``. Whatever comes back is
 *untrusted text from the internet*, so it is cleaned by ``sanitize_untrusted`` (invisible and lookalike characters)
 before the model reads it, and the tool description tells the model to treat it as reference material only.
@@ -29,7 +29,7 @@ TIME_RANGES = ("day", "week", "month", "year")
 class WebSearchModule(Module):
     name = "Web search"
     config_key = "web_search"
-    description = "Searches the web. The service (SearXNG, Exa, Tavily or Firecrawl) is chosen in the Web search section of Settings."
+    description = "Searches the web. The service (SearXNG, Exa, Context.dev, Tavily or Firecrawl) is chosen in the Web search section of Settings."
 
     def __init__(
         self, settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
@@ -63,6 +63,10 @@ class WebSearchModule(Module):
         match config.engine:
             case "Exa":
                 text = await search_engines.exa_search(config, query, limit, self._transport)
+            case "Context.dev":
+                text = await search_engines.context_search(
+                    config, query, limit, window, self._transport
+                )
             case "Tavily":
                 text = await search_engines.tavily_search(config, query, self._transport)
             case "Firecrawl":

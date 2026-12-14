@@ -137,9 +137,10 @@ class WebSearchSettings(BaseModel):
     searxng_url: str = "http://localhost:8888/"
     max_results: int = Field(default=5, ge=1, le=20)
     # Which service answers web_search and read_webpage. SearXNG is the default and reads pages by fetching them directly.
-    engine: Literal["SearXNG", "Exa", "Tavily", "Firecrawl"] = "SearXNG"
-    # Exa, Tavily and Firecrawl each need their own key.
+    engine: Literal["SearXNG", "Exa", "Context.dev", "Tavily", "Firecrawl"] = "SearXNG"
+    # Exa, Context.dev, Tavily and Firecrawl each need their own key.
     exa_api_key: str = ""
+    context_api_key: str = ""
     tavily_api_key: str = ""
     firecrawl_api_key: str = ""  # also switches on the crawl_website tool
 

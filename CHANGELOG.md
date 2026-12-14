@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.33 - 14-12-2026
+
+### Added
+
+- **Context.dev as a search and page-reading service.** Pick it under Settings > Web search and add your API key. Each result comes with the passages that match the search, `site:` and the time range are passed to the service, and `read_webpage` reads pages through it, including pages that need JavaScript.
+
 ## 0.3.32 - 14-12-2026
 
 ### Added

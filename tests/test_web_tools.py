@@ -385,7 +385,7 @@ async def test_exa_sends_the_key_and_shows_each_result_with_its_date_and_passage
     assert json.loads(seen[0].content) == {
         "query": "otters",
         "numResults": 3,
-        "contents": {"highlights": {"maxCharacters": search_engines.EXA_PASSAGE_CHARS}},
+        "contents": {"highlights": {"maxCharacters": search_engines.PASSAGE_CHARS}},
     }
     assert text.startswith(
         "1. Otter diary\n   https://otters.example/a\n   Published: 2026-11-30\n"
@@ -434,6 +434,88 @@ def test_a_settings_file_naming_a_service_no_longer_offered_still_loads():
 
     assert settings.modules.web_search.engine == "SearXNG"
     assert "jina" not in settings.model_dump_json().lower()
+
+
+async def test_context_search_shows_passages_or_the_snippet_and_passes_sites_and_the_time_range():
+    seen: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return json_response(
+            {
+                "results": [
+                    {
+                        "title": "Otter  diary",
+                        "url": "https://otters.example/a",
+                        "description": "not shown when there are passages",
+                        "highlights": {
+                            "highlights": ["1 December - otters", " ", "Later on"],
+                            "code": "SUCCESS",
+                        },
+                    },
+                    {
+                        "title": "Slow page",
+                        "url": "https://otters.example/b",
+                        "description": "A short\nsnippet",
+                        "highlights": {"highlights": None, "code": "TIMEOUT"},
+                    },
+                ]
+            }
+        )
+
+    config = WebSearchSettings(engine="Context.dev", context_api_key=" ck ")
+    transport = httpx.MockTransport(handle)
+    text = await search_engines.context_search(
+        config, "site:otters.example/news diary", 4, "week", transport
+    )
+
+    assert str(seen[0].url) == "https://api.context.dev/v1/web/search"
+    assert seen[0].headers["authorization"] == "Bearer ck"
+    assert json.loads(seen[0].content) == {
+        "query": "diary",
+        "numResults": 4,
+        "highlightsOptions": {"enabled": True, "maxCharacters": search_engines.PASSAGE_CHARS},
+        "includeDomains": ["otters.example"],
+        "freshness": "last_week",
+    }
+    assert text == (
+        "1. Otter diary\n   https://otters.example/a\n1 December - otters\n...\nLater on\n\n"
+        "2. Slow page\n   https://otters.example/b\n   A short snippet"
+    )
+
+
+async def test_context_reads_a_page_and_says_why_it_could_not():
+    bodies: list[dict] = []
+    answers = iter(
+        [
+            {"markdown": {"success": True, "data": "# Otters\n"}},
+            {"markdown": {"success": False, "data": None, "message": "the site refused"}},
+        ]
+    )
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return json_response(next(answers))
+
+    config = WebSearchSettings(context_api_key="ck")
+    transport = httpx.MockTransport(handle)
+
+    assert await search_engines.context_scrape(config, "https://o.example", transport) == "# Otters"
+    assert bodies[0] == {
+        "url": "https://o.example",
+        "formats": {"markdown": True},
+        "markdownParams": {"includeLinks": False},
+        "maxAgeMs": search_engines.CONTEXT_MAX_AGE_MS,
+    }
+    with pytest.raises(ToolError, match="could not read 'https://o.example': the site refused"):
+        await search_engines.context_scrape(config, "https://o.example", transport)
+
+
+async def test_context_says_when_the_key_is_missing():
+    with pytest.raises(ToolError, match="Context.dev needs an API key"):
+        await search_engines.context_search(WebSearchSettings(), "x", 5, None)
+    with pytest.raises(ToolError, match="Context.dev needs an API key"):
+        await search_engines.context_scrape(WebSearchSettings(), "https://o.example")
 
 
 async def test_tavily_search_shows_the_answer_and_the_results_and_extract_returns_the_page():
@@ -626,6 +708,8 @@ async def test_web_search_uses_the_engine_chosen_in_settings():
             return json_response({"results": [{"title": "from exa", "url": "u"}]})
         if host == "api.tavily.com":
             return json_response({"answer": "from tavily", "results": []})
+        if host == "api.context.dev":
+            return json_response({"results": [{"title": "from context", "url": "u"}]})
         if host == "api.firecrawl.dev":
             return json_response(
                 {"data": {"web": [{"title": "from firecrawl", "description": "", "url": "u"}]}}
@@ -633,13 +717,19 @@ async def test_web_search_uses_the_engine_chosen_in_settings():
         return json_response({"results": [{"title": "from searxng", "url": "u", "content": ""}]})
 
     transport = httpx.MockTransport(handle)
-    keys = {"exa_api_key": "e", "tavily_api_key": "t", "firecrawl_api_key": "f"}
+    keys = {
+        "exa_api_key": "e",
+        "context_api_key": "c",
+        "tavily_api_key": "t",
+        "firecrawl_api_key": "f",
+    }
     answers = {}
-    for engine in ("SearXNG", "Exa", "Tavily", "Firecrawl"):
+    for engine in ("SearXNG", "Exa", "Context.dev", "Tavily", "Firecrawl"):
         module = WebSearchModule(settings_with(engine=engine, **keys), transport=transport)
         answers[engine] = await module.web_search("otters")
 
     assert "from searxng" in answers["SearXNG"] and "from exa" in answers["Exa"]
+    assert "from context" in answers["Context.dev"]
     assert "from tavily" in answers["Tavily"] and "from firecrawl" in answers["Firecrawl"]
 
 
@@ -752,13 +842,16 @@ async def test_read_webpage_cleans_the_text_it_returns():
 
 async def test_the_other_engines_read_pages_through_their_own_service_and_label_it():
     def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.context.dev":
+            return json_response({"markdown": {"data": "context text"}})
         if request.url.path == "/extract":
             return json_response({"results": [{"url": "u", "raw_content": "tavily text"}]})
         return json_response({"data": {"markdown": "firecrawl text"}})
 
     transport = httpx.MockTransport(handle)
-    keys = {"tavily_api_key": "t", "firecrawl_api_key": "f"}
+    keys = {"context_api_key": "c", "tavily_api_key": "t", "firecrawl_api_key": "f"}
     for engine, expected, via in (
+        ("Context.dev", "context text", "Context.dev"),
         ("Tavily", "tavily text", "Tavily Extract"),
         ("Firecrawl", "firecrawl text", "Firecrawl"),
     ):
