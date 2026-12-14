@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.36 - 14-12-2026
+
+### Changed
+
+- **The longest reply now defaults to 65,536 tokens** (was 32,768), for chats and for scheduled jobs. A model that thinks a lot and then writes a long report ran into the old limit. A limit already saved in your settings is kept: change it in Settings > Assistant and Settings > Scheduler.
+
 ## 0.3.35 - 14-12-2026
 
 ### Fixed

@@ -75,7 +75,7 @@ class AssistantSettings(BaseModel):
     compaction_keep_turns: int = Field(default=3, ge=1, le=20)
     # The most the model may write in one reply, counting its thinking. A model that thinks a lot can use all of it
     # thinking and leave no answer, so this is generous by default. (Scheduled runs have their own, in Scheduler.)
-    max_reply_tokens: int = Field(default=32768, ge=256, le=131_072)
+    max_reply_tokens: int = Field(default=65536, ge=256, le=131_072)
 
 
 class PersonaSettings(BaseModel):
@@ -216,7 +216,7 @@ class SchedulerSettings(BaseModel):
     max_tool_rounds: int = Field(default=100, ge=1, le=500)
     # Cap on one reply's length (tokens, and a model's thinking counts), so a runaway generation cannot eat the
     # whole time limit. A model that thinks at length and then writes a long report needs room for both.
-    max_output_tokens: int = Field(default=32768, ge=256)
+    max_output_tokens: int = Field(default=65536, ge=256)
     # When a reply stops at that limit with the report part written, the run asks the model to carry on from where it
     # stopped, up to this many times (0 = never; the run is then marked "cut short").
     max_continuations: int = Field(default=2, ge=0, le=10)

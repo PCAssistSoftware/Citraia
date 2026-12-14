@@ -170,7 +170,7 @@ def build_assistant(settings: Settings) -> Applier:
     _note(
         "The most the model may write in one reply, counting its thinking too. A reply that reaches it is cut off "
         "(a Continue button appears). A model that thinks a lot needs a bigger number; a longer reply takes longer "
-        "to write. Allowed: 256 to 131,072. The default is 32,768. Applies from the next message."
+        "to write. Allowed: 256 to 131,072. The default is 65,536. Applies from the next message."
     )
 
     def apply() -> str | None:

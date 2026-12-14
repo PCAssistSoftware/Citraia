@@ -283,7 +283,7 @@ def _limit_boxes(limits: SchedulerSettings, save: Callable[[], None]) -> None:
         apply=lambda tokens: setattr(limits, "max_output_tokens", tokens),
         hint="The most the model may write in one go, counting its thinking too. A reply that reaches it is cut off, and "
         "the run is marked 'cut short'. A model that thinks a lot needs a bigger number, and a longer reply takes "
-        f"longer to write. Allowed: {REPLY_MIN:,} to {REPLY_MAX:,}. The default is 32,768.",
+        f"longer to write. Allowed: {REPLY_MIN:,} to {REPLY_MAX:,}. The default is 65,536.",
     )
     box(
         "Automatic continues",

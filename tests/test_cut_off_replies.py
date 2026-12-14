@@ -123,7 +123,7 @@ async def test_a_continue_that_only_thinks_leaves_the_run_cut_short_not_failed()
 def test_the_default_longest_reply_leaves_room_for_thinking_and_a_report():
     limits = SchedulerSettings()
     assert (limits.max_output_tokens, limits.max_tool_rounds, limits.job_timeout_seconds) == (
-        32768,
+        65536,
         100,
         1800.0,
     )
@@ -145,7 +145,7 @@ async def test_the_scheduler_limits_are_shown_changed_and_saved_at_once(user: Us
         assert continues.value == 2
         continues.value = 4
         (reply_box,) = elements(user, "job-max-reply")
-        assert (minutes.value, rounds.value, reply_box.value) == (30, 100, 32768)
+        assert (minutes.value, rounds.value, reply_box.value) == (30, 100, 65536)
 
         rounds.value = 250
         reply_box.value = 65536
@@ -240,7 +240,7 @@ async def test_the_continue_button_asks_the_model_to_carry_on_and_then_goes_away
 def test_the_default_longest_chat_reply_leaves_room_for_thinking_too():
     from citraia.config import AssistantSettings
 
-    assert AssistantSettings().max_reply_tokens == 32768
+    assert AssistantSettings().max_reply_tokens == 65536
 
 
 async def test_the_chat_longest_reply_is_shown_changed_saved_and_used_by_the_next_message(
@@ -253,7 +253,7 @@ async def test_the_chat_longest_reply_is_shown_changed_saved_and_used_by_the_nex
         await user.open("/")
         await open_section(user, "assistant")
         (box,) = elements(user, "assistant-max-reply")
-        assert box.value == 32768
+        assert box.value == 65536
         box.value = 8192
         user.find(marker="settings-save").click()
         for _ in range(40):
