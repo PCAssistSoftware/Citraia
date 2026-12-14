@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.35 - 14-12-2026
+
+### Fixed
+
+- A tool call cut in half by the reply length limit (a long report being written to a file, for example) now tells the model that the limit was reached, with its size, so it can make the call shorter. Before, it was only told that the arguments were not valid JSON, and tended to send the same long call again.
+
 ## 0.3.34 - 14-12-2026
 
 ### Changed

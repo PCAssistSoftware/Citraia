@@ -440,3 +440,53 @@ async def test_a_message_still_waiting_when_the_reply_ends_is_left_for_the_front
     assert conversation.take_applied_steering() == []
     assert conversation.cancel_steering() == ["one more thing"]
     assert conversation.pending_steering == ()
+
+
+# --- a call cut in half by the reply length limit --------------------------------------------------------------
+
+
+class LimitedStreamer(RoundsStreamer):
+    """A RoundsStreamer for a conversation that has a reply length limit."""
+
+    async def stream_chat(self, messages, model, *, tools=None, max_tokens=None):
+        async for event in super().stream_chat(messages, model, tools=tools):
+            yield event
+
+
+@pytest.mark.parametrize(
+    ("reason", "tokens"),
+    [
+        ("length", 0),
+        ("tool_calls", 1000),
+    ],  # the second: a server that reports another reason for the cut
+)
+async def test_a_call_cut_off_by_the_length_limit_is_not_run_and_the_model_is_told_why(
+    reason, tokens
+):
+    half = ToolCall("call-9", "search", '{"q": "a very long')
+    streamer = LimitedStreamer(
+        [ToolCallsRequested((half,)), Finished(RequestStats(output_tokens=tokens), reason)],
+        answer_round("ok"),
+    )
+    tools = FakeTools()
+    conversation, _ = make(streamer, tools)
+    conversation.max_output_tokens = 1000
+
+    await conversation.send("go")
+
+    assert tools.ran == []
+    told = streamer.requests[1][-1]["content"]
+    assert "length limit (1,000 tokens" in told and "not run" in told
+
+
+async def test_a_complete_call_in_a_cut_off_reply_still_runs():
+    streamer = RoundsStreamer(
+        [ToolCallsRequested((SEARCH,)), Finished(RequestStats(), "length")], answer_round("ok")
+    )
+    tools = FakeTools()
+    conversation, _ = make(streamer, tools)
+
+    await conversation.send("go")
+
+    assert tools.ran == [SEARCH]
+    assert streamer.requests[1][-1]["content"] == SEARCH_RESULT

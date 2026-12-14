@@ -281,6 +281,37 @@ class _Pending:
     )
 
 
+def arguments_are_broken(call: ToolCall) -> bool:
+    """Whether a call's arguments cannot be read (none at all is fine: some tools take none)."""
+    try:
+        json.loads(call.arguments if call.arguments.strip() else "{}")
+    except json.JSONDecodeError:
+        return True
+    return False
+
+
+def hit_length_limit(finished: Finished | None, limit: int | None) -> bool:
+    """Whether a reply stopped because it was as long as it was allowed to be, rather than because it had finished.
+
+    The token count is checked too, for a server that reports another reason when the cut falls inside a tool call.
+    """
+    if finished is None:
+        return False
+    return finished.finish_reason == "length" or bool(
+        limit and finished.stats.output_tokens >= limit
+    )
+
+
+def cut_off_refusal(limit: int | None) -> str:
+    """The result of a tool call that the length limit cut in half, so the model knows why and does not just resend."""
+    size = f" ({limit:,} tokens, thinking included)" if limit else ""
+    return (
+        f"This call was not run: your reply reached the length limit{size} part-way through it, so its arguments "
+        "arrived incomplete. Sending it the same way again will be cut off again. Think only briefly before the next "
+        "call, and if what it has to carry is long, make it shorter or do the work in smaller parts."
+    )
+
+
 def wire_tool_call(call: ToolCall) -> dict[str, Any]:
     """A tool call in the shape the chat API wants inside an assistant message."""
     try:
@@ -700,6 +731,7 @@ class Conversation:
                     )
                 )
                 repeats = 0
+                cut_off = hit_length_limit(finished, self.max_output_tokens)
                 for call in calls:
                     key = call_key(call)
                     repeated = call.name in blocked or (
@@ -714,9 +746,10 @@ class Conversation:
                         refusal = BLOCKED_REFUSAL
                     else:
                         refusal = FAILED_REFUSAL if key in failed_calls else REPEAT_REFUSAL
-                    result = await self._run_tool(
-                        call, on_event, refuse=refusal if repeated else None
-                    )
+                    refuse = refusal if repeated else None
+                    if refuse is None and cut_off and arguments_are_broken(call):
+                        refuse = cut_off_refusal(self.max_output_tokens)
+                    result = await self._run_tool(call, on_event, refuse=refuse)
                     if not repeated:
                         call_counts[key] = call_counts.get(key, 0) + 1
                         run_counts[key] = run_counts.get(key, 0) + 1
@@ -980,7 +1013,7 @@ class Conversation:
     async def _run_tool(
         self, call: ToolCall, on_event: EventHandler | None, *, refuse: str | None = None
     ) -> ToolResult:
-        """Run one tool call. ``refuse`` is a message to send back instead of running it (a repeated call)."""
+        """Run one tool call. ``refuse`` is a message to send back instead of running it (a repeated or cut-off call)."""
         if on_event is not None:
             on_event(ToolStarted(call))
         started = time.monotonic()
