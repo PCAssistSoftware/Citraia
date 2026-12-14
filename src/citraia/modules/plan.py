@@ -68,13 +68,20 @@ def build_plan(steps: list[str], done: tuple[int, ...] = (), current: int = 0) -
         raise ToolError(f"Keep the plan to {MAX_STEPS} steps or fewer: join small steps together.")
     cleaned = [step[:MAX_STEP_LENGTH] for step in cleaned]
     count = len(cleaned)
-    bad = [n for n in done if not 1 <= n <= count]
-    if bad or not 0 <= current <= count:
+    every_step = set(range(1, count + 1))
+    # A model that counts from 0 now and then would have the whole update refused for it. The 0 is dropped rather
+    # than every number shifted up: ticking too few steps is put right by the next update, a false tick is not.
+    finished = set(done) - {0}
+    # A model often closes a plan by sending a shorter list and ticking the numbers of the longer one. When every
+    # step it did send is ticked, the spare numbers change nothing, so they are dropped and not refused.
+    if every_step <= finished:
+        finished, current = every_step, 0
+    if not finished <= every_step or not 0 <= current <= count:
         raise ToolError(
             f"Step numbers count from 1 to {count}. 'done' lists finished steps; 'current' is the step "
             "you are on now (0 for none)."
         )
-    return Plan(tuple(cleaned), frozenset(done), current)
+    return Plan(tuple(cleaned), frozenset(finished), current)
 
 
 def plan_from_arguments(arguments: str) -> Plan | None:
@@ -122,4 +129,6 @@ class PlanModule(Module):
         else:
             next_step = plan.current or plan.unfinished[0]
             advice = f"Carry on with step {next_step}, and update the plan as you finish each step."
+            if 0 in done:
+                advice = f"Steps are numbered from 1, so the 0 was ignored: check the ticks above. {advice}"
         return f"{plan.render()}\n{advice}"

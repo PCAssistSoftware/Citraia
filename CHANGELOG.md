@@ -2,6 +2,13 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.31 - 14-12-2026
+
+### Fixed
+
+- **A finished job could be reported as possibly incomplete.** A model that closed its plan with a shorter list, keeping the step numbers of the longer one, had the update refused, so the steps still looked open. Spare numbers are now ignored when every step sent is ticked.
+- **A plan update was refused when the model counted from 0.** The whole update was lost and had to be sent again. The 0 is now ignored, the rest is accepted, and the model is told that steps are numbered from 1.
+
 ## 0.3.30 - 13-12-2026
 
 ### Fixed

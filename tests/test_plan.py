@@ -65,6 +65,26 @@ def test_a_plan_that_makes_no_sense_is_refused_with_a_reason(steps, done, curren
         build_plan(steps, done, current)
 
 
+def test_a_shorter_closing_plan_may_keep_the_old_step_numbers():
+    text = PlanModule(Settings()).update_plan(
+        ["All finished: file saved and email sent"], (1, 2, 3, 4, 5, 6), 0
+    )
+    assert "Plan (1 of 1 done)" in text and "Give your final answer now" in text
+    assert build_plan(["a", "b"], (1, 2, 3), 3).complete
+
+
+def test_spare_step_numbers_are_still_refused_while_a_step_is_open():
+    with pytest.raises(ToolError):
+        build_plan(["a", "b"], (1, 5), 0)
+
+
+def test_a_zero_in_the_finished_list_is_ignored_and_explained():
+    text = PlanModule(Settings()).update_plan(STEPS, (0, 1), 2)
+    assert "Plan (1 of 3 done)" in text and "numbered from 1" in text
+    assert build_plan(["a", "b"], (0,), 1).done == frozenset()
+    assert "numbered from 1" not in PlanModule(Settings()).update_plan(["a"], (0, 1), 0)
+
+
 def test_the_tool_answers_with_the_plan_and_what_to_do_next():
     tool = PlanModule(Settings()).get_tools()[0]
     assert tool.name == PLAN_TOOL
