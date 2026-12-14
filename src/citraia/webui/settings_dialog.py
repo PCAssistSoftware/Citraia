@@ -159,7 +159,7 @@ async def open_settings(
         dialog.submit(True)
 
     with ui.dialog() as dialog, ui.card() as card:
-        card.classes("w-[72rem] max-h-[92vh] h-[46rem] gap-0 no-wrap q-pa-none")
+        card.classes("w-[72rem] max-h-[92vh] h-[50rem] gap-0 no-wrap q-pa-none")
         card.style("max-width: 96vw")  # Quasar caps dialogs at 560px unless told otherwise
         with ui.row().classes(
             "w-full items-baseline justify-between no-wrap q-px-md q-pt-sm q-pb-xs"

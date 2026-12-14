@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.34 - 14-12-2026
+
+### Changed
+
+- The Settings window is a little taller, so the Web search section fits without scrolling on most screens.
+
 ## 0.3.33 - 14-12-2026
 
 ### Added
