@@ -275,8 +275,8 @@ Markdown** with the thinking, tool use and pictures kept.
 | Thinking and tool calls, opened up | Search that highlights what matched |
 | ![The usage screen: tokens and speed over time, per model and per tool](screenshots/view-usage.png) | ![Asking permission before a tool runs](screenshots/approval-dialog.png) |
 | Usage: tokens and speed over time, per model and per tool | Every tool that changes something asks first |
-| ![A drawn picture in a chat, with Save and Copy buttons](screenshots/drawing.png) | ![The scheduled job form with Daily, Weekly and Monthly pickers](screenshots/job-form.png) |
-| Drawing from an image model | A scheduled job, with a schedule picker and the next run times |
+| ![A drawn picture in a chat, with Save and Copy buttons](screenshots/drawing.png) | ![The scheduled job form with a schedule picker and tick boxes for the tools the job can use](screenshots/job-form.png) |
+| Drawing from an image model | A scheduled job, with its schedule, next run times and the tools it can use |
 
 Every screen, including all fourteen Settings sections, the phone layout and the login page, is in the [gallery](screenshots/README.md).
 
