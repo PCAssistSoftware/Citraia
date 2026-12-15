@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.41 - 15-12-2026
+
+### Added
+
+- **A new habit to avoid in the writing style.** Settings > Persona > Writing style has a switch, **No "not just X, it's Y"**, that asks the assistant not to use that construction (or "not only X but Y") and to state the point directly. Off adds nothing to the prompt, and scheduled jobs ignore it like the rest of the style.
+
 ## 0.3.40 - 15-12-2026
 
 ### Added

@@ -102,6 +102,7 @@ class PersonaSettings(BaseModel):
     no_lists: bool = False
     no_flattery: bool = False
     no_em_dashes: bool = False
+    no_contrast_phrasing: bool = False
     custom_instructions: str = ""
 
 

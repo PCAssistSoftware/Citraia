@@ -249,8 +249,12 @@ def test_formatting_switches_combine_into_one_line_and_no_markdown_covers_the_re
 
 
 def test_the_habit_switches_add_a_line_each_and_off_adds_nothing():
-    on = writing_style(PersonaSettings(no_flattery=True, no_em_dashes=True))
+    on = writing_style(
+        PersonaSettings(no_flattery=True, no_em_dashes=True, no_contrast_phrasing=True)
+    )
     assert "Do not open with praise or agreement" in on and "Do not use em dashes" in on
+    assert "not just X" in on and "state the point directly" in on
+    assert "not just X" not in writing_style(PersonaSettings(no_flattery=True))
     assert writing_style(PersonaSettings()) == ""
 
 

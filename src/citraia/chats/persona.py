@@ -79,6 +79,10 @@ def writing_style(persona: PersonaSettings) -> str:
         )
     if persona.no_em_dashes:
         lines.append("- Do not use em dashes (the long dash); use commas or full stops instead.")
+    if persona.no_contrast_phrasing:
+        lines.append(
+            '- Do not use the "it\'s not just X, it\'s Y" construction (or "not only X but Y"); state the point directly.'
+        )
     if custom := persona.custom_instructions.strip():
         lines.append(f"- Also: {custom}")
     return ("Writing style:\n" + "\n".join(lines)) if lines else ""

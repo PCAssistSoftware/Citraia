@@ -230,6 +230,9 @@ def build_persona(settings: Settings) -> Applier:
         no_em_dashes = ui.switch("No em dashes", value=persona.no_em_dashes).mark(
             "persona-no-em-dashes"
         )
+        no_contrast = ui.switch(
+            'No "not just X, it\'s Y"', value=persona.no_contrast_phrasing
+        ).mark("persona-no-contrast")
 
     instructions = ui.textarea("Other instructions", value=persona.custom_instructions)
     instructions.props("outlined autogrow").classes("w-full")
@@ -247,6 +250,7 @@ def build_persona(settings: Settings) -> Applier:
         persona.no_lists = bool(no_lists.value)
         persona.no_flattery = bool(no_flattery.value)
         persona.no_em_dashes = bool(no_em_dashes.value)
+        persona.no_contrast_phrasing = bool(no_contrast.value)
         persona.custom_instructions = instructions.value or ""
         return None
 

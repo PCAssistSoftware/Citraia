@@ -60,10 +60,12 @@ async def test_the_writing_style_switches_are_saved_and_reach_the_chat_prompt(
 
     user.find(marker="persona-no-markdown").click()
     user.find(marker="persona-no-em-dashes").click()
+    user.find(marker="persona-no-contrast").click()
     user.find(marker="settings-save").click()
     await user.should_not_see("Writing style")
 
     assert web.settings.persona.no_markdown and web.settings.persona.no_em_dashes
+    assert web.settings.persona.no_contrast_phrasing
     assert not web.settings.persona.no_tables
     saved = json.loads(web.settings_file.read_text(encoding="utf-8"))
     assert saved["persona"]["no_markdown"] is True
