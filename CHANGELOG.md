@@ -2,6 +2,13 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.38 - 15-12-2026
+
+### Added
+
+- **A scheduled job can draw on a knowledge base.** Pick one on the job form and the run is given the passages that best match its prompt, as a chat with that knowledge base attached would be, and a search tool to look for more as it goes (a job's prompt is a task rather than a question, so one search made from it may not find what a later step needs). Use it for reference documents: a list of shows to watch, a style guide, a price list. The run's chat shows the knowledge base as attached. A job with no knowledge base is unchanged.
+- **A job stops with the reason when its knowledge base cannot be used**: it was deleted, the Knowledge bases module is switched off, it was built with a different embedding model than the one in use, or it has no sources ready yet. Carrying on without the documents would give a report that looks fine and is not.
+
 ## 0.3.37 - 14-12-2026
 
 ### Added

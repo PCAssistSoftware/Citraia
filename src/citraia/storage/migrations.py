@@ -221,6 +221,10 @@ MIGRATIONS: list[str] = [
     ALTER TABLE scheduled_jobs ADD COLUMN tools_off_json TEXT NOT NULL DEFAULT '[]';
     ALTER TABLE scheduled_jobs ADD COLUMN search_engine TEXT NOT NULL DEFAULT '';
     """,
+    # 15: the knowledge base a scheduled job draws on ("" = none)
+    """
+    ALTER TABLE scheduled_jobs ADD COLUMN knowledge_base_id TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

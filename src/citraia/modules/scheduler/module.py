@@ -48,6 +48,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from citraia.config import Settings
 from citraia.modules.base import MCP_PREFIX, Module
+from citraia.modules.knowledge.module import KnowledgeModule
 from citraia.modules.mcp.module import McpModule
 from citraia.modules.scheduler import cron
 from citraia.modules.scheduler.repository import (
@@ -279,6 +280,7 @@ class SchedulerModule(Module):
         allow_unattended_tools: bool = False,
         tools_off: frozenset[str] = frozenset(),
         search_engine: str = "",
+        knowledge_base_id: str = "",
     ) -> ScheduledJob:
         """Create a job. Raises ``CronError`` for a bad schedule and ``DuplicateJobError`` for a repeated name."""
         name, prompt = name.strip(), prompt.strip()
@@ -294,6 +296,7 @@ class SchedulerModule(Module):
             allow_unattended_tools=allow_unattended_tools,
             tools_off=tools_off,
             search_engine=search_engine,
+            knowledge_base_id=knowledge_base_id,
         )
         self._schedule(job)
         return job
@@ -309,6 +312,7 @@ class SchedulerModule(Module):
         allow_unattended_tools: bool,
         tools_off: frozenset[str] | None = None,  # None leaves the job's choice as it is
         search_engine: str | None = None,
+        knowledge_base_id: str | None = None,
     ) -> None:
         job = self.repo.get(job_id)
         if job is None:
@@ -327,6 +331,9 @@ class SchedulerModule(Module):
             next_run_at=next_at,
             tools_off=job.tools_off if tools_off is None else tools_off,
             search_engine=job.search_engine if search_engine is None else search_engine,
+            knowledge_base_id=job.knowledge_base_id
+            if knowledge_base_id is None
+            else knowledge_base_id,
         )
         edited = self.repo.get(job_id)
         if edited is not None:
@@ -364,6 +371,16 @@ class SchedulerModule(Module):
             elif module.get_tools():
                 choices[module.config_key] = module.name
         return choices
+
+    def knowledge_choices(self) -> dict[str, str]:
+        """The knowledge bases a job can draw on, ``{id: name}``; empty when that module is off."""
+        registry = self._runner.registry()
+        if registry is None:
+            return {}
+        for module in registry.modules:
+            if isinstance(module, KnowledgeModule) and module.enabled:
+                return {kb.id: kb.name for kb in module.repo.list_kbs()}
+        return {}
 
     # --- tools (so the model can schedule things from a chat) --------------------------------------------------
     #

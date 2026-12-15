@@ -49,6 +49,8 @@ from citraia.lemonade.events import (
 )
 from citraia.lemonade.selection import ModelSelectionError, pick_chat_model
 from citraia.modules.base import RunChoices
+from citraia.modules.knowledge.module import OPTION_KEY as KNOWLEDGE_OPTION
+from citraia.modules.knowledge.module import KnowledgeModule
 from citraia.modules.plan import PLAN_TOOL
 from citraia.modules.registry import ModuleRegistry
 from citraia.modules.scheduler.live import LiveRuns
@@ -283,11 +285,15 @@ class JobRunner:
         conversation: Conversation | None = None
         try:
             model = await self._choose_model(job)
+            if problem := await self._knowledge_problem(job):
+                return self._failure(job, session, problem)
             if (live_run := self.live.get(session.id)) is not None:
                 live_run.model = model  # so the page can tell which model this run is using
             registry = self._registry()
             if registry is not None:
-                registry = registry.for_run(RunChoices(job.tools_off, job.search_engine))
+                registry = registry.for_run(
+                    RunChoices(job.tools_off, job.search_engine, job.knowledge_base_id)
+                )
             conversation = Conversation(
                 client=self._client,
                 repo=self._chats,
@@ -309,6 +315,10 @@ class JobRunner:
             conversation.session = (
                 session  # the messages are saved into the chat that already exists
             )
+            if job.knowledge_base_id:
+                conversation.set_option(
+                    KNOWLEDGE_OPTION, job.knowledge_base_id
+                )  # as if attached to a chat
             if job.allow_unattended_tools:
                 conversation.approve = (
                     _allow_everything  # otherwise tools that need permission are refused
@@ -323,6 +333,8 @@ class JobRunner:
                 model,
                 config.job_timeout_seconds / 60,
             )
+            if job.knowledge_base_id:
+                logger.info("Job %r: drawing on a knowledge base", job.name)
             if registry is not None and (job.tools_off or job.search_engine):
                 logger.info(
                     "Job %r: its own tool choices give it %d tools%s",
@@ -440,6 +452,32 @@ class JobRunner:
         return pick_chat_model(
             job.model, health, models, default=self._settings.lemonade.chat_model
         )
+
+    async def _knowledge_problem(self, job: ScheduledJob) -> str:
+        """Why the job's knowledge base cannot be used right now, or ``""``.
+
+        A run that carried on without its reference documents would write a report that looks fine and is not,
+        so it stops with the reason instead.
+        """
+        if not job.knowledge_base_id:
+            return ""
+        registry = self._registry()
+        module = next(
+            (m for m in (registry.modules if registry else []) if isinstance(m, KnowledgeModule)),
+            None,
+        )
+        if module is None or not module.enabled:
+            return "This job uses a knowledge base, but the Knowledge bases module is switched off in Settings."
+        kb = module.repo.get_kb(job.knowledge_base_id)
+        if kb is None:
+            return (
+                "The knowledge base this job uses has been deleted. Edit the job to choose another."
+            )
+        if problem := await module.compatibility(kb):
+            return f"The knowledge base '{kb.name}' cannot be searched right now: {problem}"
+        if not any(s.status == "ready" for s in module.repo.list_sources(kb.id)):
+            return f"The knowledge base '{kb.name}' has no sources ready yet, so there is nothing to draw on."
+        return ""
 
     def _plan_enabled(self) -> bool:
         """Is the Plan module switched on? (It is when the settings do not say.)"""

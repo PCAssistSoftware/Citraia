@@ -52,6 +52,9 @@ class RunChoices:
 
     off: frozenset[str] = frozenset()  # module config keys, and MCP_PREFIX + id for one MCP server
     search_engine: str = ""  # "" = the one chosen in Settings
+    knowledge_base: str = (
+        ""  # a knowledge base id; "" = none, and the job gets no search tool for one
+    )
 
 
 MCP_PREFIX = "mcp:"

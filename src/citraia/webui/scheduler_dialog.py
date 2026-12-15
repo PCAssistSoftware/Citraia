@@ -141,10 +141,12 @@ def build_scheduler(
                 ui.label(f"Last run: {job.last_status}  {when}{took}").classes(
                     f"text-caption text-{STATUS_COLOURS.get(job.last_status, 'grey')}"
                 )
-            if job.tools_off or job.search_engine:
+            if job.tools_off or job.search_engine or job.knowledge_base_id:
                 own = ["Has its own tool choices"] if job.tools_off else []
                 if job.search_engine:
                     own.append(f"searches with {job.search_engine}")
+                if job.knowledge_base_id:
+                    own.append("draws on a knowledge base")
                 text = ", ".join(own)
                 ui.label(text[0].upper() + text[1:] + ".").classes("text-caption lr-muted").mark(
                     "job-own-tools"
@@ -472,6 +474,24 @@ async def edit_job(
                     label="Search and page-reading service for this job",
                 ).classes("w-full")
                 engine.mark("job-engine")
+            kb_options = module.knowledge_choices()
+            kb_select: ui.select | None = None
+            if kb_options or (job and job.knowledge_base_id):
+                current_kb = job.knowledge_base_id if job else ""
+                if current_kb and current_kb not in kb_options:
+                    kb_options[current_kb] = (
+                        "(deleted knowledge base)"  # a select's value must be among its options
+                    )
+                kb_select = ui.select(
+                    {"": "None", **kb_options},
+                    value=current_kb,
+                    label="Knowledge base for this job",
+                ).classes("w-full")
+                kb_select.mark("job-knowledge-base")
+                ui.label(
+                    "Reference documents for the job. The most relevant passages for your prompt are added to it, "
+                    "and the job gets a search tool to look for more as it goes."
+                ).classes("text-caption lr-muted")
             unattended = ui.switch(
                 "Allow tools that normally ask permission to run without asking",
                 value=job.allow_unattended_tools if job else False,
@@ -498,6 +518,9 @@ async def edit_job(
         search_engine = job.search_engine if job else ""
         if engine is not None:
             search_engine = engine.value or ""
+        knowledge_base_id = job.knowledge_base_id if job else ""
+        if kb_select is not None:
+            knowledge_base_id = kb_select.value or ""
         try:
             if job is None:
                 module.add_job(
@@ -508,6 +531,7 @@ async def edit_job(
                     allow_unattended_tools=bool(unattended.value),
                     tools_off=tools_off,
                     search_engine=search_engine,
+                    knowledge_base_id=knowledge_base_id,
                 )
             else:
                 module.edit_job(
@@ -519,6 +543,7 @@ async def edit_job(
                     allow_unattended_tools=bool(unattended.value),
                     tools_off=tools_off,
                     search_engine=search_engine,
+                    knowledge_base_id=knowledge_base_id,
                 )
         except (CronError, DuplicateJobError, ValueError) as error:
             ui.notify(str(error), type="negative", multi_line=True, close_button="✕")
