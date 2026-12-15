@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -111,15 +112,23 @@ async def test_the_panel_shows_one_badge_per_tool_and_outcome_with_a_count(
     register_pages()
     await user.open("/")
     await send(user, "Do lots of sums")
-    await user.should_see("All done.")
+    await user.should_see("All done.", retries=100)  # a slow machine takes a while to get there
 
-    badges = elements(user, "tool-chip")
-    shown = {
-        next(c.text for c in badge.default_slot.children if hasattr(c, "text") and c.text): (  # type: ignore[attr-defined]
-            [c.text for c in badge.default_slot.children if hasattr(c, "text") and c.text][1:],  # type: ignore[attr-defined]
-            badge.props["color"],
-        )
-        for badge in badges
-    }
-    assert shown == {"calculate": (["x 5"], "positive"), "no_such_tool": ([], "negative")}
+    def shown() -> dict:
+        return {
+            next(c.text for c in badge.default_slot.children if hasattr(c, "text") and c.text): (  # type: ignore[attr-defined]
+                [c.text for c in badge.default_slot.children if hasattr(c, "text") and c.text][1:],  # type: ignore[attr-defined]
+                badge.props["color"],
+            )
+            for badge in elements(user, "tool-chip")
+        }
+
+    expected = {"calculate": (["x 5"], "positive"), "no_such_tool": ([], "negative")}
+    # The panel redraws a moment after each tool event, so on a busy machine the reply can be on screen while the
+    # last redraw is still to come. Wait for it to settle instead of reading it at the first instant.
+    for _ in range(50):
+        if shown() == expected:
+            break
+        await asyncio.sleep(0.1)
+    assert shown() == expected
     set_context(None)
