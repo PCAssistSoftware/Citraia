@@ -2,6 +2,14 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.43 - 15-12-2026
+
+### Added
+
+- **Live dictation.** Settings > Speech has a new switch, **Live dictation**. With it on, the microphone button streams what you say to your Lemonade Server as you speak, and the words appear in the message box about a second behind you: a draft of the sentence that firms up at each pause, added after anything you had already typed. Press the button again to stop; the last words are finished at once. It works with the models Lemonade labels for live transcription (Whisper, and the Moonshine streaming models, which are built for it), chosen in **Live dictation model** or, left blank, the best one Lemonade has downloaded. Off, dictation works as before: the words arrive in one go after you press stop.
+- The browser talks to Citraia, which passes the stream on, so the Lemonade key stays on the server and a tunnel to Citraia is enough. The live stream follows the same sign-in as the pages, and only accepts a page served by Citraia itself.
+- Live transcription does not load a model by itself the way an uploaded recording does, so Citraia loads the live model first if it is not already in memory (into the speech slot, leaving the chat model alone). The first live dictation after that can be slow.
+
 ## 0.3.42 - 15-12-2026
 
 ### Added

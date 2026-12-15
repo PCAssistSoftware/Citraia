@@ -423,7 +423,12 @@ class ChatPage:
                     .props(f"accept={ACCEPT}")
                     .classes("hidden")
                 )
-                self.mic = DictationButton(self._dictated)
+                self.mic = DictationButton(
+                    self._dictated,
+                    get_text=lambda: self.input.value or "",
+                    set_text=self._set_dictation,
+                    live=lambda: self.context.settings.modules.speech.live,
+                )
                 self.mic.set_visible(self._speech_on())
                 self.attach_button = ui.button(
                     icon="attach_file", on_click=lambda: self.upload.run_method("pickFiles")
@@ -528,6 +533,7 @@ class ChatPage:
             embedding=[m.id for m in models if m.category == "embedding"],
             image=[m.id for m in models if m.category == "image"],
             transcription=[m.id for m in models if m.is_transcription],
+            realtime=[m.id for m in models if m.is_realtime],
         )
         # What a loaded model was started with wins over its largest size.
         self._context_windows = {
@@ -904,6 +910,11 @@ class ChatPage:
             return
         self.input.value = join_dictation(self.input.value or "", text)
         self.input.run_method("focus")
+
+    def _set_dictation(self, text: str) -> None:
+        """Live dictation rewrites the message box as words arrive (drafts are replaced by finished sentences)."""
+        if not self._gone():
+            self.input.value = text
 
     async def _on_upload(self, event) -> None:
         """A file was chosen: save it, then read it (a picture is shrunk, a document turned into text)."""

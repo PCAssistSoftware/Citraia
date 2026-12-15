@@ -46,6 +46,7 @@ from nicegui import app, ui
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
+from starlette.websockets import WebSocket
 
 from citraia.webui.brand import BRAND_CSS, wordmark_html
 
@@ -70,6 +71,20 @@ def log_out() -> None:
     """End this browser's login and go to the login page. The next visit asks for the password again."""
     app.storage.user.pop(SESSION_KEY, None)
     ui.navigate.to(LOGIN_PATH)
+
+
+def websocket_logged_in(websocket: WebSocket) -> bool:
+    """May this WebSocket connection be used? The login middleware only sees ordinary requests, so a route that
+    accepts a WebSocket asks here instead. With no password set, everyone may.
+
+    The login is remembered in NiceGUI's per-visitor storage, found through the session id in the cookie.
+    """
+    if not _login_installed:
+        return True
+    session_id = str(websocket.session.get("id"))
+    # NiceGUI offers no public way into its per-visitor storage from outside a page.
+    store = app.storage._users.get(session_id)
+    return bool(store and store.get(SESSION_KEY, False))
 
 
 def password_ok(candidate: str, expected: str) -> bool:

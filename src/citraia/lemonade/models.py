@@ -131,6 +131,11 @@ class ModelInfo(BaseModel):
         return "transcription" in {label.lower() for label in self.labels}
 
     @property
+    def is_realtime(self) -> bool:
+        """A speech-to-text model that can also work on a live stream of audio."""
+        return "realtime-transcription" in {label.lower() for label in self.labels}
+
+    @property
     def category(self) -> str:
         """Group used by model pickers: chat, image, embedding or other."""
         labels = {label.lower() for label in self.labels}

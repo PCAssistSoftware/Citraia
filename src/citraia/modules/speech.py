@@ -41,6 +41,24 @@ PREFERRED_MODELS = (
     "Whisper-Large-v3",
 )
 
+# The same idea for live dictation: the models built to work on a stream come first, then Whisper.
+PREFERRED_LIVE_MODELS = (
+    "Moonshine-Small-Streaming",
+    "Moonshine-Medium-Streaming",
+    "Whisper-Base",
+    "Whisper-Small",
+    "Moonshine-Tiny-Streaming",
+    "Whisper-Tiny",
+    "Whisper-Large-v3-Turbo",
+    "Whisper-Medium",
+    "Whisper-Large-v3",
+)
+
+NO_LIVE_MODEL = (
+    "Lemonade has no model downloaded that can transcribe live. Download one in Lemonade (for example "
+    "Moonshine-Small-Streaming or Whisper-Base), then try again."
+)
+
 NO_MODEL = (
     "Lemonade has no speech-to-text model downloaded. Download one in Lemonade (Whisper-Base is small and a good "
     "start), then try again."
@@ -51,11 +69,11 @@ class SpeechError(Exception):
     """Dictation failed; the message says why and is fit to show as it is."""
 
 
-def preferred(names: list[str]) -> str | None:
+def preferred(names: list[str], order: tuple[str, ...] = PREFERRED_MODELS) -> str | None:
     """The best of these model names to use when none was chosen, or ``None`` if there are none."""
     if not names:
         return None
-    return min(names, key=lambda n: PREFERRED_MODELS.index(n) if n in PREFERRED_MODELS else 99)
+    return min(names, key=lambda n: order.index(n) if n in order else 99)
 
 
 class SpeechModule(Module):
@@ -85,6 +103,32 @@ class SpeechModule(Module):
         except LemonadeError as error:
             raise SpeechError(str(error)) from error
         return text.strip()
+
+    async def live_model(self) -> str:
+        """The model for live dictation: the one in Settings, or the best live-capable one Lemonade has."""
+        chosen = self.settings.modules.speech.live_model
+        if chosen:
+            return chosen
+        try:
+            models = await self._client.list_models()
+        except LemonadeError as error:
+            raise SpeechError(str(error)) from error
+        found = preferred([m.id for m in models if m.is_realtime], PREFERRED_LIVE_MODELS)
+        if found is None:
+            raise SpeechError(NO_LIVE_MODEL)
+        return found
+
+    async def ensure_loaded(self, model: str) -> None:
+        """Make sure Lemonade has ``model`` in memory. Live transcription, unlike an upload, does not load a model by
+        itself, and the answer to a model that is not there is an error, so the app loads it first (this can take a while,
+        and goes into the speech slot, so the chat model stays where it is)."""
+        try:
+            health = await self._client.health()
+            if any(m.model_name == model for m in health.all_models_loaded):
+                return
+            await self._client.load_model(model)
+        except LemonadeError as error:
+            raise SpeechError(str(error)) from error
 
     async def _default_model(self) -> str:
         try:

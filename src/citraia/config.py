@@ -277,6 +277,10 @@ class SpeechSettings(BaseModel):
     # The language spoken, as Whisper's short code ("en"). Empty = let the model work it out, which is slower
     # and sometimes wrong on short phrases.
     language: str = ""
+    # Live dictation: the words appear in the message box while you speak, instead of after you stop.
+    live: bool = False
+    # The model for live dictation (it must be labelled for live transcription). Empty = one Lemonade has downloaded.
+    live_model: str = ""
 
 
 class ModulesSettings(BaseModel):

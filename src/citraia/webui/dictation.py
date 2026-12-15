@@ -37,6 +37,7 @@ from citraia.webui.context import get_context
 log = logging.getLogger(__name__)
 
 ROUTE = "/api/dictate"
+LIVE_ROUTE = "/api/dictate/live"
 # The longest recording that is kept: ten minutes of 16 kHz, 16-bit speech is about 19 MB, under MAX_AUDIO_BYTES.
 MAX_RECORD_SECONDS = 600
 # How long to wait for the words: the first dictation may also have to load the speech model.
@@ -47,7 +48,8 @@ TRANSCRIBE_TIMEOUT_SECONDS = 180.0
 # shipping a separate worklet file. The samples are kept as they come (at the sound card's own rate) and only
 # converted at the end: averaging down to 16 kHz works in every browser, whereas asking the audio context for 16 kHz
 # up front fails in some.
-MIC_JS = """
+MIC_JS = (
+    """
 <script>
 window.lrMic = (function () {
     const TARGET_RATE = 16000;
@@ -96,6 +98,76 @@ window.lrMic = (function () {
         let at = 0;
         chunks.forEach(function (c) { all.set(c, at); at += c.length; });
         return all;
+    }
+
+    // ---- live dictation: stream the microphone to the app while it is being said ----------------------------------
+    let socket = null, ratio = 1, phase = 0, carry = new Float32Array(0), outgoing = [];
+    let finishLive = null, stoppingLive = false;
+
+    // Averages the samples down to 16 kHz a block at a time; what does not fill a block yet waits in ``carry``.
+    function livePush(input) {
+        const buf = new Float32Array(carry.length + input.length);
+        buf.set(carry); buf.set(input, carry.length);
+        const out = [];
+        while (phase + ratio <= buf.length) {
+            const a = Math.floor(phase), b = Math.max(a + 1, Math.floor(phase + ratio));
+            let sum = 0;
+            for (let j = a; j < b; j++) sum += buf[j];
+            out.push(sum / (b - a));
+            phase += ratio;
+        }
+        const drop = Math.min(buf.length, Math.floor(phase));
+        carry = buf.slice(drop); phase -= drop;
+        return out;
+    }
+
+    // Sends what has gathered as 16-bit audio, in pieces of about a fifth of a second.
+    function liveSend(force) {
+        if (!socket || socket.readyState !== 1 || !outgoing.length) return;
+        if (outgoing.length < 3200 && !force) return;
+        const pcm = new Int16Array(outgoing.length);
+        for (let i = 0; i < pcm.length; i++) {
+            const s = Math.max(-1, Math.min(1, outgoing[i]));
+            pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        outgoing = [];
+        socket.send(pcm.buffer);
+    }
+
+    function liveEnded(message) {
+        const wasLive = socket !== null;
+        socket = null; release(); outgoing = [];
+        if (finishLive) { finishLive(); }
+        else if (wasLive && !stoppingLive) emitEvent('lr_dictation', { type: 'error', message: message || 'The live connection ended.' });
+    }
+
+    function openSocket() {
+        return new Promise(function (resolve) {
+            let settled = false, timer = null;
+            const settle = function (value) { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } };
+            const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '__LIVE_ROUTE__');
+            timer = setTimeout(function () {
+                try { ws.close(); } catch (e) {}
+                settle({ error: 'server', message: 'The live connection took too long to open (a speech model may still be loading).' });
+            }, 120000);
+            ws.onmessage = function (ev) {
+                let m = null;
+                try { m = JSON.parse(ev.data); } catch (e) { return; }
+                if (!settled) {
+                    if (m.type === 'ready') { socket = ws; settle({ ok: true }); }
+                    else if (m.type === 'error') settle({ error: 'server', message: m.message });
+                    return;
+                }
+                if (m.type === 'done') { if (finishLive) finishLive(); return; }
+                if (m.type === 'error') { liveEnded(m.message); try { ws.close(); } catch (e) {} return; }
+                emitEvent('lr_dictation', m);
+            };
+            ws.onerror = function () { settle({ error: 'server', message: 'Could not open the live connection to the app.' }); };
+            ws.onclose = function () {
+                settle({ error: 'server', message: 'The live connection closed.' });
+                if (socket === ws) liveEnded('The live connection to the app closed.');
+            };
+        });
     }
 
     return {
@@ -156,10 +228,65 @@ window.lrMic = (function () {
             }
         },
         cancel: function () { release(); chunks = []; kept = 0; },
+        startLive: async function () {
+            const problem = window.lrMic.problem();
+            if (problem) return { error: problem };
+            stoppingLive = false;
+            const opened = await openSocket();  // first, so a refusal shows before the microphone is switched on
+            if (!opened.ok) return opened;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+            } catch (e) {
+                const name = e && e.name;
+                try { socket.close(); } catch (x) {}
+                socket = null;
+                if (name === 'NotAllowedError' || name === 'SecurityError') return { error: 'denied' };
+                if (name === 'NotFoundError' || name === 'OverconstrainedError') return { error: 'nomic' };
+                return { error: 'failed' };
+            }
+            try {
+                const Context = window.AudioContext || window.webkitAudioContext;
+                context = new Context();
+                rate = context.sampleRate;
+                ratio = rate / TARGET_RATE; phase = 0; carry = new Float32Array(0); outgoing = [];
+                source = context.createMediaStreamSource(stream);
+                node = context.createScriptProcessor(4096, 1, 1);
+                node.onaudioprocess = function (ev) {
+                    const out = livePush(new Float32Array(ev.inputBuffer.getChannelData(0)));
+                    for (let i = 0; i < out.length; i++) outgoing.push(out[i]);
+                    liveSend(false);
+                };
+                source.connect(node);
+                node.connect(context.destination);
+                if (context.state === 'suspended') await context.resume();
+            } catch (e) {
+                release();
+                try { socket.close(); } catch (x) {}
+                socket = null;
+                return { error: 'failed' };
+            }
+            return { ok: true };
+        },
+        stopLive: async function () {
+            const ws = socket;
+            if (!ws) { release(); return { ok: true }; }
+            stoppingLive = true;
+            release();  // the microphone first, then whatever audio is still waiting, then ask for the last words
+            liveSend(true);
+            const done = new Promise(function (resolve) { finishLive = resolve; });
+            try { ws.send('stop'); } catch (e) { finishLive(); }
+            await Promise.race([done, new Promise(function (resolve) { setTimeout(resolve, 15000); })]);
+            finishLive = null; socket = null; stoppingLive = false;
+            try { ws.close(); } catch (e) {}
+            return { ok: true };
+        },
     };
 })();
 </script>
-""".replace("__MAX_SECONDS__", str(MAX_RECORD_SECONDS)).replace("__ROUTE__", ROUTE)
+""".replace("__MAX_SECONDS__", str(MAX_RECORD_SECONDS))
+    .replace("__ROUTE__", ROUTE)
+    .replace("__LIVE_ROUTE__", LIVE_ROUTE)
+)
 
 INSECURE_MESSAGE = (
     "The browser only allows the microphone on a secure address (https://, or localhost). This page was opened "
@@ -198,6 +325,13 @@ def join_dictation(existing: str, text: str) -> str:
 type RunJs = Callable[..., Awaitable[Any]]
 
 
+def speech_module() -> SpeechModule | None:
+    """The Speech module of the running app, or ``None`` if there is none."""
+    context = get_context()
+    modules = context.modules.modules if context.modules else []
+    return next((m for m in modules if isinstance(m, SpeechModule)), None)
+
+
 class DictationButton:
     """The microphone button and its three states: idle, recording, working on the words.
 
@@ -208,16 +342,30 @@ class DictationButton:
         self,
         on_text: Callable[[str], None],
         *,
+        get_text: Callable[[], str] | None = None,
+        set_text: Callable[[str], None] | None = None,
+        live: Callable[[], bool] | None = None,
         run_js: RunJs | None = None,
         notify: Callable[..., Any] | None = None,
     ) -> None:
         self._on_text = on_text
+        # Live dictation writes into the message box as the words arrive, so it needs to read and set the text.
+        self._get_text = get_text or (lambda: "")
+        self._set_text = set_text or (lambda text: None)
+        self._live = live or (lambda: False)
+        self._live_running = False
+        self._base = ""
+        self._committed = ""
+        self._partial = ""
         self._run_js = run_js or ui.run_javascript
         self._notify = notify or ui.notify
         self.recording = False
         self.working = False
         self.button = ui.button(icon="mic", on_click=self.clicked)
         self.button.props("flat round dense").mark("mic")
+        ui.on(
+            "lr_dictation", self._live_event
+        )  # sent by the live recorder (MIC_JS) as words arrive
         with self.button:
             self._tip = ui.tooltip("Dictate a message")
         self._show()
@@ -248,24 +396,37 @@ class DictationButton:
             await self._begin()
 
     async def _begin(self) -> None:
+        live = self._live()
         try:
-            result = await self._run_js("return await window.lrMic.start();", timeout=60.0)
+            result = await self._run_js(
+                "return await window.lrMic.startLive();"
+                if live
+                else "return await window.lrMic.start();",
+                timeout=60.0,
+            )
         except (TimeoutError, RuntimeError):
             result = {"error": "failed"}
         if not isinstance(result, dict) or result.get("error") or not result.get("ok"):
             code = result.get("error", "failed") if isinstance(result, dict) else "failed"
+            message = str(result.get("message", "")) if isinstance(result, dict) else ""
             self._notify(
-                describe_mic_problem(code),
+                describe_mic_problem(code, message),
                 type="warning",
                 multi_line=True,
                 close_button="✕",
                 timeout=15000,
             )
             return
+        if live:
+            self._live_running = True
+            self._base, self._committed, self._partial = self._get_text(), "", ""
         self.recording = True
         self._show()
 
     async def _finish(self) -> None:
+        if self._live_running:
+            await self._finish_live()
+            return
         self.recording = False
         self.working = True
         self._show()
@@ -294,6 +455,52 @@ class DictationButton:
             close_button="✕",
             timeout=15000,
         )
+
+    async def _finish_live(self) -> None:
+        """Stop a live dictation: Lemonade finishes the last sentence, which arrives as one more event."""
+        self.recording = False
+        self.working = True
+        self._show()
+        try:
+            await self._run_js(
+                "return await window.lrMic.stopLive();", timeout=TRANSCRIBE_TIMEOUT_SECONDS
+            )
+        except (TimeoutError, RuntimeError):
+            pass  # the words that arrived are already in the box
+        finally:
+            self.working = False
+            self._live_running = False
+            self._show()
+        if not (self._committed or self._partial):
+            self._notify("Nothing was heard.", type="info")
+
+    def _live_event(self, event: Any) -> None:
+        """A message from the live recorder: a draft, a finished sentence, or an error that ends the stream."""
+        if not self._live_running:
+            return
+        args = event.args if isinstance(event.args, dict) else {}
+        kind, text = args.get("type"), str(args.get("text", ""))
+        if kind == "partial":
+            self._partial = text
+        elif kind == "final":
+            self._committed = join_dictation(self._committed, text)
+            self._partial = ""
+        elif kind == "error":
+            self.recording = False
+            self.working = False
+            self._live_running = False
+            self._show()
+            self._notify(
+                describe_mic_problem("server", str(args.get("message", ""))),
+                type="warning",
+                multi_line=True,
+                close_button="✕",
+                timeout=15000,
+            )
+            return
+        else:
+            return
+        self._set_text(join_dictation(self._base, join_dictation(self._committed, self._partial)))
 
     def cancel(self) -> None:
         """Drop an unfinished recording (the page is going away or the chat changed)."""

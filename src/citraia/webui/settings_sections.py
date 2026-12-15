@@ -58,6 +58,7 @@ class ModelChoices:
     embedding: list[str] = field(default_factory=list)
     image: list[str] = field(default_factory=list)
     transcription: list[str] = field(default_factory=list)
+    realtime: list[str] = field(default_factory=list)
 
 
 def _note(text: str) -> None:
@@ -597,6 +598,24 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
         .classes("w-full")
         .mark("speech-language")
     )
+    live = ui.switch("Live dictation: show the words while I speak", value=config_.live).mark(
+        "speech-live"
+    )
+    live_model = ui.select(
+        _options(
+            models.realtime,
+            config_.live_model,
+            "(the best live-capable model Lemonade has downloaded)",
+        ),
+        value=config_.live_model,
+        label="Live dictation model",
+    ).classes("w-full")
+    live_model.mark("speech-live-model")
+    _note(
+        "Live dictation streams the microphone to your Lemonade Server as you speak, and the words appear in the "
+        "message box, as drafts that settle into sentences at each pause. It needs a model that can transcribe live "
+        "(the Moonshine streaming models, or Whisper). Switched off, the words arrive in one go after you press stop."
+    )
     _note(
         "The microphone button beside the message box records in your browser and sends the recording to your own "
         "Lemonade Server, which turns it into text. Nothing goes to any other service. A short language code such as "
@@ -615,6 +634,8 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
     def apply() -> str | None:
         config_.model = model.value or ""
         config_.language = (language.value or "").strip()
+        config_.live = bool(live.value)
+        config_.live_model = live_model.value or ""
         return None
 
     return apply
