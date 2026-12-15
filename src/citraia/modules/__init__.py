@@ -27,6 +27,7 @@ from citraia.modules.memory import MemoryModule, MemoryRepository
 from citraia.modules.plan import PlanModule
 from citraia.modules.registry import ModuleRegistry
 from citraia.modules.scheduler import JobRunner, SchedulerModule, SchedulerRepository
+from citraia.modules.speech import SpeechModule
 from citraia.modules.tool import Tool, ToolError, ToolResult, tool_from_function
 from citraia.modules.utilities import UtilitiesModule
 from citraia.modules.web_reader import WebReaderModule
@@ -77,6 +78,7 @@ def build_registry(
         McpModule(settings, McpServerRepository(db), log_dir=data_dir / "logs"),
         SchedulerModule(settings, SchedulerRepository(db), runner),
         ImagesModule(settings, data_dir, client),
+        SpeechModule(settings, client),
         AutoBackupModule(settings, data_dir),
     ]
     registry = ModuleRegistry(modules, max_output_chars=settings.modules.max_tool_output_chars)
@@ -96,6 +98,7 @@ __all__ = [
     "PlanModule",
     "ModuleRegistry",
     "SchedulerModule",
+    "SpeechModule",
     "Tool",
     "ToolError",
     "ToolResult",

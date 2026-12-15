@@ -422,6 +422,37 @@ class LemonadeClient:
         except (KeyError, IndexError, ValueError, TypeError) as error:
             raise LemonadeError("Lemonade's answer did not contain an image.") from error
 
+    # --- speech ------------------------------------------------------------------------------------
+
+    async def transcribe(self, wav: bytes, model: str, *, language: str = "") -> str:
+        """Turn a recording into text with a speech-to-text model, using Lemonade's ``/audio/transcriptions``.
+
+        ``wav`` must be a WAV file (16 kHz, one channel is what Whisper wants; Lemonade accepts nothing else).
+        ``language`` is Whisper's short code such as ``en``; empty lets the model decide. The first call may also
+        load the model, so it can be slow.
+        """
+        data = {"model": model, "response_format": "json"}
+        if language:
+            data["language"] = language
+        try:
+            response = await self._http.post(
+                "audio/transcriptions",
+                data=data,
+                files={"file": ("dictation.wav", wav, "audio/wav")},
+            )
+            response.raise_for_status()
+            return str(response.json().get("text", ""))
+        except httpx.HTTPStatusError as error:
+            raise LemonadeError(
+                f"Lemonade could not turn the recording into text with '{model}': {_server_message(error.response)}"
+            ) from error
+        except httpx.HTTPError as error:
+            raise LemonadeError(
+                f"Could not reach Lemonade to transcribe the recording: {type(error).__name__}: {error}"
+            ) from error
+        except (ValueError, AttributeError) as error:
+            raise LemonadeError("Lemonade's answer did not contain any text.") from error
+
     # --- embeddings and one-shot JSON ---------------------------------------------------------------
 
     async def embed(self, texts: Sequence[str], model: str) -> list[list[float]]:

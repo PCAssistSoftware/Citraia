@@ -1,0 +1,97 @@
+"""Dictation: turn what you say into text for the message box.
+
+The microphone button in the chat records in the browser, sends the recording to the app (``webui/dictation.py``), and
+the app hands it to this module, which asks a speech-to-text model on Lemonade (usually Whisper) for the words. The
+recording goes no further than your own Lemonade Server, so nothing leaves your network.
+
+The module has no tools for the assistant: it exists so it can be switched on and off with the others (Settings >
+Modules) and so the model and language have a home in the settings. The work is deliberately small:
+
+* choose the model (the one in Settings, or a Whisper model Lemonade has downloaded, smaller ones first),
+* refuse a recording that is empty or too long to be sensible,
+* ask Lemonade, and turn any failure into a sentence a person can act on.
+
+Python ideas used here:
+
+* A small exception class (``SpeechError``) whose message is meant to be shown to the person as it stands.
+* ``sorted`` with a ``key`` function to rank models by a preference list.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from citraia.config import Settings
+from citraia.lemonade.client import LemonadeError
+from citraia.modules.base import Module
+from citraia.modules.tool import Tool
+
+# 16 kHz, 16-bit, one channel is 32,000 bytes a second, so this is a little over twelve minutes: far more than anyone
+# dictates into a message box, and well under the 100 MB Lemonade itself accepts.
+MAX_AUDIO_BYTES = 25_000_000
+
+# Which downloaded model to use when none is chosen: Base is quick and good enough for ordinary speech, and the larger
+# ones follow in order of cost. Anything else that transcribes comes last.
+PREFERRED_MODELS = (
+    "Whisper-Base",
+    "Whisper-Small",
+    "Whisper-Large-v3-Turbo",
+    "Whisper-Medium",
+    "Whisper-Tiny",
+    "Whisper-Large-v3",
+)
+
+NO_MODEL = (
+    "Lemonade has no speech-to-text model downloaded. Download one in Lemonade (Whisper-Base is small and a good "
+    "start), then try again."
+)
+
+
+class SpeechError(Exception):
+    """Dictation failed; the message says why and is fit to show as it is."""
+
+
+def preferred(names: list[str]) -> str | None:
+    """The best of these model names to use when none was chosen, or ``None`` if there are none."""
+    if not names:
+        return None
+    return min(names, key=lambda n: PREFERRED_MODELS.index(n) if n in PREFERRED_MODELS else 99)
+
+
+class SpeechModule(Module):
+    name = "Speech"
+    config_key = "speech"
+    description = (
+        "Dictate messages with the microphone button, using a speech-to-text model on Lemonade."
+    )
+
+    def __init__(self, settings: Settings, client: Any) -> None:
+        super().__init__(settings)
+        self._client = client  # needs list_models() and transcribe()
+
+    def get_tools(self) -> list[Tool]:
+        return []
+
+    async def transcribe(self, wav: bytes) -> str:
+        """The words in a WAV recording, or a ``SpeechError`` saying what went wrong."""
+        if not wav:
+            raise SpeechError("Nothing was recorded.")
+        if len(wav) > MAX_AUDIO_BYTES:
+            raise SpeechError("That recording is too long. Dictate in shorter pieces.")
+        config = self.settings.modules.speech
+        model = config.model or await self._default_model()
+        try:
+            text = await self._client.transcribe(wav, model, language=config.language.strip())
+        except LemonadeError as error:
+            raise SpeechError(str(error)) from error
+        return text.strip()
+
+    async def _default_model(self) -> str:
+        try:
+            models = await self._client.list_models()
+        except LemonadeError as error:
+            raise SpeechError(str(error)) from error
+        chosen = preferred([m.id for m in models if m.is_transcription])
+        if chosen is None:
+            raise SpeechError(NO_MODEL)
+        return chosen

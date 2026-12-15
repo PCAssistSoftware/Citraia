@@ -148,6 +148,19 @@ To run it without keeping a terminal open, and to have it start with the compute
 
 Every page then asks for the password once, and the header has a Log out button to end the login in that browser. It travels over plain HTTP, so use it on a network you trust, and never make the port reachable from the internet. Without a password, listening on the network prints a warning.
 
+**The microphone needs a secure address.** A browser only lets a page record from the microphone on `https://` or `localhost`, so the dictation button is blocked when you open Citraia from another computer by a plain `http://name:8080` address. The button tells you so. There are three ways round it:
+
+- **Tell the browser to trust your address** (Chrome and Edge). Open the flags page for your browser:
+
+  - Chrome: `chrome://flags/#unsafely-treat-insecure-origin-as-secure`
+  - Edge: `edge://flags/#unsafely-treat-insecure-origin-as-secure`
+
+  Type the address you use to open Citraia into the box, for example `http://server:8080` (the same address and port as in your address bar, with no trailing slash), set the flag to **Enabled** and press **Relaunch**. Do it on each computer and browser you want to dictate from.
+- **Forward the port over SSH** and open `http://localhost:8080`: `ssh -L 8080:localhost:8080 user@server`.
+- **Serve Citraia over `https://`** through a reverse proxy.
+
+The flag works by telling the browser to treat that one plain-HTTP address as if it were secure, so use it only on your own network or one you trust, never for an address on the internet. Built-in HTTPS support may come later.
+
 ## Keeping it running in the background (Linux)
 
 A terminal that runs `citraia-web` stays busy for as long as the app runs, and closing it stops the app. On Linux you can let systemd run Citraia for you instead: it starts when the computer starts, starts again if it ever stops with an error, and leaves your terminal free. This also suits scheduled jobs, which only run while Citraia is running.
@@ -212,6 +225,7 @@ These work with `citraia-web` (the web app) and `citraia` (the terminal chat). F
 - Light and dark themes, side panels you can resize by dragging, and a layout that works on a phone
 - An animated holographic avatar that shows what the assistant is doing: listening while you type, thinking, speaking as the reply arrives, and asleep when no model is loaded. Choose a lemon (Citron, the default, Agent Zest, Mr Peel, Inspector Rind, Lemotron or Lemi) or a cat (Genie, Jess or Sid), a solid or wireframe look, and whether it sits at the top of the chat list or the stats panel, in Settings > Interface
 - **Slash commands** in the message box, answered by the app itself at once (never sent to the model, so they cost nothing and work with no model loaded): `/help`, `/status`, `/models`, `/model <name>`, `/tools`, `/memories`, `/remember <fact>`, `/forget <number>` and `/new`. Typing `/` lists them; start a message with `//` to send one that really begins with a slash
+- **Dictation**: a microphone button beside the message box. Press it, speak, press it again, and your words are added to the message box to correct before sending. The recording goes only to your own Lemonade Server, to a speech-to-text model such as Whisper (the model and language are in **Settings > Speech**). Browsers only allow the microphone on a secure address, so from another computer over plain `http://` see [Using it from another device on your network](#using-it-from-another-device-on-your-network)
 - **Saved prompts**: reusable messages for any chat, chosen from a bookmark button beside the message box (with a search box) or typed as `/name`. The text goes into the message box to check before sending, or is sent at once if you set it so; `{{name}}` and `{{name:default}}` mark what is filled in each time, and what you type after `/name` fills the first one that is needed. Six starters to begin with (summarise, explain, review, reply, proofread, actions), managed in **Settings > Saved prompts**, and exportable as a **prompt pack** (a small JSON file) to import into another copy of Citraia, Python or .NET
 
 ### Modules
@@ -284,7 +298,7 @@ Every screen, including all fourteen Settings sections, the phone layout and the
 ## Settings and your data
 
 Almost everything is in the **Settings** dialog (the gear in the header), laid out in sections: Lemonade, Assistant, Persona, Interface, Storage, Web search, File system access, Image generation,
-Memory, Auto-backup, Modules, Knowledge bases, MCP servers and Scheduler. They are saved in `settings.json` in the data folder, which you can also edit by hand. The top of the dialog shows which version of Citraia is running (`citraia --version` prints it too).
+Speech, Memory, Auto-backup, Modules, Knowledge bases, MCP servers and Scheduler. They are saved in `settings.json` in the data folder, which you can also edit by hand. The top of the dialog shows which version of Citraia is running (`citraia --version` prints it too).
 
 The data folder is `data/` in the project folder when you run from a checkout. An installed copy (Option 1) has no project folder, so it uses a fixed place for your user instead: `%LOCALAPPDATA%\Citraia` on Windows, `~/Library/Application Support/Citraia` on macOS and `~/.local/share/citraia` on Linux. To use another place, pass `--data-dir`, set `CITRAIA_DATA_DIR`, or choose it in Settings > Storage. The app's own log is `logs/citraia.log` inside the data folder. The other start-up options are listed under Command-line options above.
 

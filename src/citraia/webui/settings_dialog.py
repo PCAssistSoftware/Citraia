@@ -57,6 +57,7 @@ from citraia.webui.settings_sections import (
     build_memory,
     build_modules,
     build_persona,
+    build_speech,
     build_storage,
     build_web_search,
 )
@@ -80,6 +81,7 @@ SECTIONS = [
     Section("web_search", "Web search", "travel_explore"),
     Section("filesystem", "File system access", "folder_open"),
     Section("images", "Image generation", "image"),
+    Section("speech", "Speech", "mic"),
     Section("memory", "Memory", "psychology"),
     Section("backup", "Auto-backup", "backup"),
     Section("modules", "Modules", "extension"),
@@ -229,6 +231,10 @@ async def open_settings(
                                 case "images":
                                     appliers[section.key] = build_images(
                                         settings, models, _module(context, "images")
+                                    )
+                                case "speech":
+                                    appliers[section.key] = build_speech(
+                                        settings, models, _module(context, "speech")
                                     )
                                 case "memory":
                                     memory = _module(context, "memory")

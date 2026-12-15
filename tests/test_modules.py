@@ -226,9 +226,10 @@ def test_build_registry_lists_every_module_with_its_own_key():
         "mcp",
         "scheduler",
         "images",
+        "speech",
         "backup",
     ]
-    assert len({m.name for m in registry.modules}) == 12
+    assert len({m.name for m in registry.modules}) == 13
 
 
 # --- utilities --------------------------------------------------------------------------------------------

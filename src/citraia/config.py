@@ -269,6 +269,16 @@ class ImageSettings(BaseModel):
     seed: int | None = -1
 
 
+class SpeechSettings(BaseModel):
+    model_config = ConfigDict(validate_assignment=True)
+
+    # Which speech-to-text model turns the microphone into text. Empty = a Whisper model Lemonade has downloaded.
+    model: str = ""
+    # The language spoken, as Whisper's short code ("en"). Empty = let the model work it out, which is slower
+    # and sometimes wrong on short phrases.
+    language: str = ""
+
+
 class ModulesSettings(BaseModel):
     """Which capability modules are on, and the limits that apply to tool use."""
 
@@ -288,6 +298,7 @@ class ModulesSettings(BaseModel):
     mcp: McpSettings = Field(default_factory=McpSettings)
     scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
     images: ImageSettings = Field(default_factory=ImageSettings)
+    speech: SpeechSettings = Field(default_factory=SpeechSettings)
     backup: BackupSettings = Field(default_factory=BackupSettings)
 
 

@@ -2,6 +2,14 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.42 - 15-12-2026
+
+### Added
+
+- **Dictation.** A microphone button beside the message box: press it, speak, press it again, and what you said is added to the message box, where you can correct it before sending (anything already typed stays, and the words follow it). The browser records, the app passes the recording to a speech-to-text model on your own Lemonade Server (Whisper, for example), and the words come back; nothing is sent anywhere else. While you speak the button shows a red stop square, and while the words are being worked out it shows a spinner. A recording can be up to ten minutes long.
+- **A Speech section in Settings** to choose the speech-to-text model (left blank, the app uses a Whisper model Lemonade has downloaded, smallest good one first) and an optional language such as `en`, which makes the model quicker and surer on short phrases. A **Speech** switch under Settings > Modules hides the button. If Lemonade has no speech-to-text model downloaded, the button says so.
+- **Plain explanations when the microphone is blocked.** Browsers only allow the microphone on `https://` or `localhost`, so opening Citraia by a plain `http://server:8080` address from another computer is blocked by the browser itself. The button now says so and names the ways round it (an SSH tunnel, HTTPS, or the browser flag `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, or `edge://flags/#unsafely-treat-insecure-origin-as-secure` in Edge, with your Citraia address added), and the README has the steps and a reminder to use the flag only on a network you trust. A refused permission, a missing microphone and a too-short recording each get their own message.
+
 ## 0.3.41 - 15-12-2026
 
 ### Added

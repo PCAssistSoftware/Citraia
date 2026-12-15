@@ -57,6 +57,7 @@ class ModelChoices:
     chat: list[str] = field(default_factory=list)
     embedding: list[str] = field(default_factory=list)
     image: list[str] = field(default_factory=list)
+    transcription: list[str] = field(default_factory=list)
 
 
 def _note(text: str) -> None:
@@ -576,6 +577,44 @@ def build_images(settings: Settings, models: ModelChoices, module: Module | None
         config_.cfg_scale = None if cfg.value in (None, "") else float(cfg.value)
         chosen_seed = _optional_int(seed.value)
         config_.seed = -1 if chosen_seed is None else chosen_seed  # blank means random too
+        return None
+
+    return apply
+
+
+def build_speech(settings: Settings, models: ModelChoices, module: Module | None) -> Applier:
+    _banner_if_off(module)
+    config_ = settings.modules.speech
+    model = ui.select(
+        _options(models.transcription, config_.model, "(a Whisper model Lemonade has downloaded)"),
+        value=config_.model,
+        label="Speech-to-text model",
+    ).classes("w-full")
+    model.mark("speech-model")
+    language = (
+        ui.input("Language (optional)", value=config_.language, placeholder="en")
+        .props("outlined dense")
+        .classes("w-full")
+        .mark("speech-language")
+    )
+    _note(
+        "The microphone button beside the message box records in your browser and sends the recording to your own "
+        "Lemonade Server, which turns it into text. Nothing goes to any other service. A short language code such as "
+        "en makes the model quicker and surer; leave it blank to let the model decide."
+    )
+    _note(
+        "Your browser only allows the microphone on a secure address (https:// or localhost). From another computer "
+        "over plain http, tunnel the port over SSH or allow the address in the browser's own settings "
+        "(Chrome: chrome://flags/#unsafely-treat-insecure-origin-as-secure, Edge: edge://flags/#unsafely-treat-insecure-origin-as-secure; add this page's address, for example http://server:8080). Only do that on your own network."
+    )
+    if not models.transcription:
+        _note(
+            "Lemonade has no speech-to-text model downloaded yet. Whisper-Base is small and a good start."
+        )
+
+    def apply() -> str | None:
+        config_.model = model.value or ""
+        config_.language = (language.value or "").strip()
         return None
 
     return apply

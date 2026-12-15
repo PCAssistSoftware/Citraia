@@ -126,6 +126,11 @@ class ModelInfo(BaseModel):
         return "vision" in {label.lower() for label in self.labels}
 
     @property
+    def is_transcription(self) -> bool:
+        """A speech-to-text model (Whisper and similar), whatever else its labels say."""
+        return "transcription" in {label.lower() for label in self.labels}
+
+    @property
     def category(self) -> str:
         """Group used by model pickers: chat, image, embedding or other."""
         labels = {label.lower() for label in self.labels}

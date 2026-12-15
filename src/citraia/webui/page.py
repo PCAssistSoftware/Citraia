@@ -56,7 +56,13 @@ from citraia.lemonade.selection import (
     default_is_missing,
     pick_chat_model,
 )
-from citraia.modules import ImagesModule, KnowledgeModule, McpModule, SchedulerModule
+from citraia.modules import (
+    ImagesModule,
+    KnowledgeModule,
+    McpModule,
+    SchedulerModule,
+    SpeechModule,
+)
 from citraia.modules.knowledge import OPTION_KEY as KNOWLEDGE_OPTION
 from citraia.modules.memory import MemoryModule
 from citraia.modules.plan import PLAN_TOOL, plan_from_arguments
@@ -77,6 +83,7 @@ from citraia.webui.bubbles import (
 )
 from citraia.webui.context import AppContext, get_context
 from citraia.webui.dialogs import ask_confirm, ask_image_size, ask_tool_approval
+from citraia.webui.dictation import MIC_JS, DictationButton, join_dictation
 from citraia.webui.inspectors import (
     show_logs,
     show_system_prompt,
@@ -195,6 +202,7 @@ class ChatPage:
     async def build(self) -> None:
         ui.add_css(CSS)
         ui.add_head_html(JS)
+        ui.add_head_html(MIC_JS)
         ui.colors(primary="#2F6BFF")
         self.dark = ui.dark_mode(THEMES[self.context.settings.ui.theme][0])
 
@@ -415,6 +423,8 @@ class ChatPage:
                     .props(f"accept={ACCEPT}")
                     .classes("hidden")
                 )
+                self.mic = DictationButton(self._dictated)
+                self.mic.set_visible(self._speech_on())
                 self.attach_button = ui.button(
                     icon="attach_file", on_click=lambda: self.upload.run_method("pickFiles")
                 )
@@ -517,6 +527,7 @@ class ChatPage:
             chat=self._chat_models,
             embedding=[m.id for m in models if m.category == "embedding"],
             image=[m.id for m in models if m.category == "image"],
+            transcription=[m.id for m in models if m.is_transcription],
         )
         # What a loaded model was started with wins over its largest size.
         self._context_windows = {
@@ -882,6 +893,17 @@ class ChatPage:
 
     def _images_folder(self):
         return attachments_dir(self.context.settings_file.parent)
+
+    def _speech_on(self) -> bool:
+        speech = self._module(SpeechModule)
+        return speech is not None and speech.enabled
+
+    def _dictated(self, text: str) -> None:
+        """Words from the microphone go into the message box, after anything already typed, ready to edit."""
+        if self._gone():
+            return
+        self.input.value = join_dictation(self.input.value or "", text)
+        self.input.run_method("focus")
 
     async def _on_upload(self, event) -> None:
         """A file was chosen: save it, then read it (a picture is shrunk, a document turned into text)."""
@@ -1362,6 +1384,7 @@ class ChatPage:
             self.conversation.compaction_keep_turns = assistant.compaction_keep_turns
             if self.context.modules is not None:
                 await self.context.modules.reconcile()  # start or stop modules switched on or off
+            self.mic.set_visible(self._speech_on())
             self._apply_theme()
             ui.notify("Settings saved", type="positive")
 

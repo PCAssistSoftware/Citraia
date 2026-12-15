@@ -32,6 +32,7 @@ from citraia.webui.auth import install_login, load_or_create_secret
 from citraia.webui.avatar import serve_avatar
 from citraia.webui.brand import FAVICON
 from citraia.webui.context import AppContext, set_context
+from citraia.webui.dictation import serve_dictation
 from citraia.webui.page import register_pages
 
 # The name of an environment variable, not a password (hence the scanner exemption).
@@ -164,6 +165,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     serve_images(context)
     serve_attachments(data_dir)
     serve_avatar()
+    serve_dictation()
     register_pages()
 
     print(f"Settings: {context.settings_file}")
