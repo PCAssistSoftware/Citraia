@@ -225,6 +225,19 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE scheduled_jobs ADD COLUMN knowledge_base_id TEXT NOT NULL DEFAULT '';
     """,
+    # 16: saved prompts (reusable messages, global to the app), and a small table of "this has been done once" flags
+    # so the starter prompts are put in on first use only and stay deleted when the user deletes them
+    """
+    CREATE TABLE saved_prompts (
+        id          TEXT PRIMARY KEY,
+        name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        description TEXT NOT NULL DEFAULT '',
+        body        TEXT NOT NULL,
+        send_now    INTEGER NOT NULL DEFAULT 0,
+        created_at  TEXT NOT NULL
+    );
+    CREATE TABLE app_flags (name TEXT PRIMARY KEY);
+    """,
 ]
 
 

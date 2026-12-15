@@ -18,7 +18,9 @@ from citraia.chats import ChatRepository
 from citraia.config import Settings, database_path, settings_path
 from citraia.lemonade import LemonadeClient
 from citraia.modules import ModuleRegistry, build_registry
+from citraia.prompts import PromptRepository
 from citraia.storage import Database
+from citraia.webui.slash import COMMAND_NAMES
 
 
 @dataclass(slots=True)
@@ -28,6 +30,7 @@ class AppContext:
     db: Database
     client: LemonadeClient
     repo: ChatRepository
+    prompts: PromptRepository  # saved prompts, shared by every chat
     modules: ModuleRegistry | None = None  # the capability modules (tools the model can use)
 
     @classmethod
@@ -41,12 +44,15 @@ class AppContext:
             settings.lemonade.base_url = base_url
         db = Database(database_path(data_dir))
         client = LemonadeClient(settings.lemonade)
+        prompts = PromptRepository(db, reserved=COMMAND_NAMES)
+        prompts.seed_starters_once()  # a new copy starts with a few; deleting them is remembered
         return cls(
             settings=settings,
             settings_file=settings_file,
             db=db,
             client=client,
             repo=ChatRepository(db),
+            prompts=prompts,
             modules=build_registry(settings, data_dir, db=db, client=client),
         )
 

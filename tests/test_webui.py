@@ -31,9 +31,11 @@ from citraia.lemonade.client import LemonadeError
 from citraia.lemonade.events import RequestStats
 from citraia.lemonade.models import GpuStats, Health, LoadedModel, ModelInfo, SystemStats
 from citraia.modules import build_registry
+from citraia.prompts import PromptRepository
 from citraia.storage import Database
 from citraia.webui.context import AppContext, set_context
 from citraia.webui.page import register_pages
+from citraia.webui.slash import COMMAND_NAMES
 from tests.conftest import NullMemoryClient, elements, must
 
 
@@ -118,6 +120,7 @@ def make_context(tmp_path: Path, lemonade: Any) -> AppContext:
         db=db,
         client=lemonade,  # type: ignore[arg-type]
         repo=ChatRepository(db),
+        prompts=PromptRepository(db, reserved=COMMAND_NAMES),
         modules=build_registry(settings, tmp_path, db=db, client=NullMemoryClient()),
     )
 

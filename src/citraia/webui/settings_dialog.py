@@ -1,8 +1,8 @@
 """The Settings dialog: one place for every setting, with a navigation list down the left.
 
-The sections follow the other editions' Settings screen, in the same order: Lemonade, Assistant, Persona, Interface,
-Storage, Web search, File system access, Image generation, Memory, Auto-backup, Modules, Knowledge bases, MCP servers,
-Scheduler.
+The sections follow the other editions' Settings screen, in the same order: Lemonade, Assistant, Persona, Saved prompts,
+Interface, Storage, Web search, File system access, Image generation, Memory, Auto-backup, Modules, Knowledge bases, MCP
+servers, Scheduler.
 
 Two kinds of section:
 
@@ -10,7 +10,7 @@ Two kinds of section:
   ``settings_sections.py`` that returns an *applier*; Save runs every applier, and if any value is unusable the dialog
   stays open and says why. Settings that the running app cannot apply live (the Lemonade address, the data folder) are
   saved and the user is told a restart is needed.
-* **Live sections** (Knowledge bases, MCP servers, Scheduler) are the screens for those modules. They act on the database
+* **Live sections** (Saved prompts, Knowledge bases, MCP servers, Scheduler) are the screens for those modules. They act on the database
   at once (add a source, switch a job off), so they have no Save: the button changes to Close while one is showing.
 
 (The Memory section is both: its settings above the list need Save, the list of remembered facts below it acts at once.)
@@ -42,6 +42,7 @@ from citraia.webui.context import AppContext
 from citraia.webui.dialogs import discard
 from citraia.webui.knowledge_dialog import build_knowledge
 from citraia.webui.mcp_dialog import build_mcp
+from citraia.webui.prompts_ui import build_prompts
 from citraia.webui.scheduler_dialog import build_scheduler
 from citraia.webui.settings_sections import (
     Applier,
@@ -73,6 +74,7 @@ SECTIONS = [
     Section("lemonade", "Lemonade", "bolt"),
     Section("assistant", "Assistant", "smart_toy"),
     Section("persona", "Persona", "face"),
+    Section("prompts", "Saved prompts", "bookmarks", live=True),
     Section("interface", "Interface", "palette"),
     Section("storage", "Storage", "storage"),
     Section("web_search", "Web search", "travel_explore"),
@@ -135,7 +137,12 @@ async def open_settings(
             return
         build(target)
 
-    sections = SECTIONS if context.modules is not None else [s for s in SECTIONS if not s.live]
+    # The module screens need the module registry; saved prompts do not.
+    sections = (
+        SECTIONS
+        if context.modules is not None
+        else [s for s in SECTIONS if not s.live or s.key == "prompts"]
+    )
     if initial not in {s.key for s in sections}:
         initial = "lemonade"
 
@@ -201,6 +208,8 @@ async def open_settings(
                                     appliers[section.key] = build_assistant(settings)
                                 case "persona":
                                     appliers[section.key] = build_persona(settings)
+                                case "prompts":
+                                    build_prompts(context.prompts)
                                 case "interface":
                                     appliers[section.key] = build_interface(settings)
                                 case "storage":

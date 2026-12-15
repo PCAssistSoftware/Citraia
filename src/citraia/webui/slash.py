@@ -13,12 +13,13 @@ Python ideas used here:
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from citraia.lemonade.client import LemonadeClient, LemonadeError
 from citraia.modules.memory import MemoryModule
 from citraia.modules.registry import ModuleRegistry
+from citraia.prompts import SavedPrompt, Variable, variables
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +41,7 @@ COMMANDS = [
     Command("new", "/new", "Start a new chat"),
 ]
 _BY_NAME = {c.name: c for c in COMMANDS}
+COMMAND_NAMES = tuple(_BY_NAME)  # a saved prompt may not take one of these names
 
 
 def parse(text: str) -> tuple[str, str] | None:
@@ -59,12 +61,52 @@ def resolve(name: str) -> Command | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def suggestions(text: str) -> list[Command]:
-    """The commands to offer while ``text`` is being typed: after a ``/`` and before any space."""
+def _typed_variable(prompt: SavedPrompt) -> Variable | None:
+    """The variable that what is typed after ``/name`` fills: the first one that must be given, else the first."""
+    needs = variables(prompt.body)
+    return next((v for v in needs if v.required), needs[0] if needs else None)
+
+
+def prompt_command(prompt: SavedPrompt) -> Command:
+    """A saved prompt shown like a command in the suggestions: ``/summarise <text>`` and its description."""
+    target = _typed_variable(prompt)
+    usage = f"/{prompt.name}" + (f" <{target.name}>" if target else "")
+    first_line = next((line.strip() for line in prompt.body.splitlines() if line.strip()), "")
+    return Command(prompt.name.lower(), usage, prompt.description or first_line)
+
+
+def suggestions(text: str, prompts: Sequence[SavedPrompt] = ()) -> list[Command]:
+    """The commands to offer while ``text`` is being typed: after a ``/`` and before any space.
+
+    The app's own commands come first, then the saved prompts.
+    """
     if not text.startswith("/") or text.startswith("//") or " " in text:
         return []
     typed = text[1:].lower()
-    return [c for c in COMMANDS if c.name.startswith(typed)]
+    found = [c for c in COMMANDS if c.name.startswith(typed)]
+    found += [prompt_command(p) for p in prompts if p.name.lower().startswith(typed)]
+    return found
+
+
+def resolve_prompt(name: str, prompts: Sequence[SavedPrompt]) -> SavedPrompt | None:
+    """The saved prompt a typed name means, or ``None`` (the app's own commands always win).
+
+    An exact name is enough. A start of a name works only when nothing else, command or prompt, starts the same way.
+    """
+    if not name or name in _BY_NAME:
+        return None
+    for prompt in prompts:
+        if prompt.name.lower() == name:
+            return prompt
+    candidates = [c.name for c in COMMANDS if c.name.startswith(name)]
+    named = [p for p in prompts if p.name.lower().startswith(name)]
+    return named[0] if len(named) == 1 and not candidates else None
+
+
+def prompt_values(prompt: SavedPrompt, rest: str) -> dict[str, str]:
+    """What was typed after ``/name`` fills the prompt's first required variable (the first one if none is required)."""
+    target = _typed_variable(prompt)
+    return {target.name: rest} if target and rest else {}
 
 
 def unescape(text: str) -> str:
@@ -89,6 +131,7 @@ class SlashCommands:
         memory: Callable[[], MemoryModule | None],
         new_chat: Callable[[], None],
         switch_model: Callable[[str], Awaitable[bool]],
+        prompts: Callable[[], Sequence[SavedPrompt]] = lambda: (),
     ) -> None:
         self.client = client
         self.modules = modules
@@ -97,6 +140,7 @@ class SlashCommands:
         self.memory = memory
         self.new_chat = new_chat
         self.switch_model = switch_model
+        self.prompts = prompts
 
     async def run(self, name: str, rest: str) -> str | None:
         command = resolve(name)
@@ -107,11 +151,17 @@ class SlashCommands:
 
     async def _help(self, _: str) -> str:
         lines = [f"- `{c.usage}`: {c.summary}" for c in COMMANDS]
-        return (
+        text = (
             "Commands are answered by the app straight away and are not sent to the assistant.\n\n"
             + "\n".join(lines)
-            + "\n\nTo send a message that starts with a slash, begin it with `//`."
         )
+        if saved := self.prompts():
+            shown = [prompt_command(p) for p in saved]
+            text += (
+                "\n\nYour saved prompts put their text in the message box (Settings > Saved prompts):\n\n"
+                + "\n".join(f"- `{c.usage}`: {c.summary}" for c in shown)
+            )
+        return text + "\n\nTo send a message that starts with a slash, begin it with `//`."
 
     async def _status(self, _: str) -> str:
         try:

@@ -2,6 +2,15 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.39 - 15-12-2026
+
+### Added
+
+- **Saved prompts.** Keep messages you use again and again and drop them into any chat. Choose one from the bookmark button beside the message box (it has a search box), or type `/` and its name: your prompts are listed after the built-in commands. The text goes into the message box so you can check it before sending; a prompt can instead be set to send at once, which it only does when the box is empty. Write `{{name}}` where something has to be filled in (a small form asks for it) and `{{name:default}}` where it is optional; whatever you type after `/name` fills the first one that is needed. They are global, not tied to a persona, and scheduled jobs do not use them.
+- **A Saved prompts section in Settings** to add, edit and delete them, with six starters to begin with (`/summarise`, `/explain`, `/review`, `/reply`, `/proofread`, `/actions`). A deleted starter stays deleted, and "Add starter prompts" brings back any that are missing. A name cannot be one of the app's own commands.
+- **Prompt packs.** Export every prompt, or just one, as a small JSON file and import it into another copy of Citraia, Python or .NET. A name that is already used is skipped, never overwritten.
+- `/help` lists your saved prompts as well as the built-in commands.
+
 ## 0.3.38 - 15-12-2026
 
 ### Added

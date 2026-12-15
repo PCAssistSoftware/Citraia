@@ -61,6 +61,7 @@ from citraia.modules.knowledge import OPTION_KEY as KNOWLEDGE_OPTION
 from citraia.modules.memory import MemoryModule
 from citraia.modules.plan import PLAN_TOOL, plan_from_arguments
 from citraia.modules.tool import ToolError
+from citraia.prompts import SavedPrompt, fill, missing, variables
 from citraia.webui import slash
 from citraia.webui.auth import log_out, login_enabled
 from citraia.webui.avatar import Avatar
@@ -90,6 +91,7 @@ from citraia.webui.model_ui import (
     show_context_breakdown,
     show_model_details,
 )
+from citraia.webui.prompts_ui import ask_values, build_prompt_menu
 from citraia.webui.settings_dialog import open_settings
 from citraia.webui.settings_sections import ModelChoices
 from citraia.webui.sidebar import ChatList
@@ -185,6 +187,7 @@ class ChatPage:
             memory=self._memory_module,
             new_chat=self._new_chat,
             switch_model=self._switch_model_by_command,
+            prompts=context.prompts.list_all,
         )
 
     # --- building the page -------------------------------------------------------------------------------
@@ -388,6 +391,17 @@ class ChatPage:
             self.command_row.set_visibility(False)
             self.command_row.mark("command-suggestions")
             with ui.row().classes("w-full items-end no-wrap q-px-sm q-pt-xs"):
+                # Saved prompts: a searchable list that puts the chosen prompt's text in the message box.
+                self.prompts_button = ui.button(icon="bookmarks")
+                self.prompts_button.props("flat round dense").tooltip("Saved prompts").mark(
+                    "prompts-button"
+                )
+                with self.prompts_button:
+                    build_prompt_menu(
+                        self.context.prompts,
+                        self._use_saved_prompt,
+                        lambda: self._open_settings("prompts"),
+                    )
                 self.upload = (
                     ui.upload(
                         on_multi_upload=self._on_upload,
@@ -1045,6 +1059,10 @@ class ChatPage:
     async def _run_command(self, typed: str, name: str, rest: str) -> None:
         """Answer a slash command with a note in the chat: shown here only, never saved or sent to the model."""
         self.command_row.set_visibility(False)
+        prompt = slash.resolve_prompt(name, self.context.prompts.list_all())
+        if prompt is not None:  # one of the person's saved prompts: its text goes in the box
+            await self._use_saved_prompt(prompt, rest)
+            return
         answer = await self.commands.run(name, rest)
         if answer is None or self._gone():
             return
@@ -1052,8 +1070,45 @@ class ChatPage:
             add_command_note(typed, answer)
         ui.run_javascript("lrScrollDown(true)")
 
+    async def _use_saved_prompt(self, prompt: SavedPrompt, rest: str = "") -> None:
+        """Put a saved prompt's text in the message box, asking for any variable that has no value yet.
+
+        Whatever was typed after ``/name`` fills the first variable (or, for a prompt with none, is added under the
+        text). A prompt marked "send at once" is sent straight away, but only when the box is empty and the assistant
+        is not busy, so nothing is ever sent together with something half typed.
+        """
+        needed = variables(prompt.body)
+        values = slash.prompt_values(prompt, rest)
+        if missing(prompt.body, values):
+            will_send = prompt.send_now and not self._busy and not (self.input.value or "").strip()
+            answered = await ask_values(
+                prompt, needed, values, ok_text="Send" if will_send else "Insert"
+            )
+            if answered is None or self._gone():
+                return
+            values = answered
+        text = fill(prompt.body, values)
+        if not needed and rest:
+            text = f"{text}\n\n{rest}"
+        draft = (self.input.value or "").strip()
+        if prompt.send_now and not self._busy and not draft:
+            self.input.value = ""
+            # A prompt that begins with a slash would otherwise be taken for a command.
+            await self._send_text(f"/{text}" if text.lstrip().startswith("/") else text)
+            return
+        self.input.value = f"{draft}\n\n{text}" if draft else text
+        self.input.run_method("focus")
+
+    async def _send_text(self, text: str) -> None:
+        """Send ``text`` as if it had been typed and Send pressed."""
+        self.input.value = text
+        await self._send_clicked()
+
     def _show_command_suggestions(self, event) -> None:
-        matches = slash.suggestions(event.value or "")
+        typed = event.value or ""
+        matches = slash.suggestions(
+            typed, self.context.prompts.list_all() if typed.startswith("/") else ()
+        )
         self.command_row.clear()
         self.command_row.set_visibility(bool(matches))
         with self.command_row:
