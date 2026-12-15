@@ -587,7 +587,11 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
     _banner_if_off(module)
     config_ = settings.modules.speech
     model = ui.select(
-        _options(models.transcription, config_.model, "(a Whisper model Lemonade has downloaded)"),
+        _options(
+            models.transcription,
+            config_.model,
+            "(a Moonshine or Whisper model Lemonade has downloaded)",
+        ),
         value=config_.model,
         label="Speech-to-text model",
     ).classes("w-full")
@@ -627,9 +631,7 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
         "(Chrome: chrome://flags/#unsafely-treat-insecure-origin-as-secure, Edge: edge://flags/#unsafely-treat-insecure-origin-as-secure; add this page's address, for example http://server:8080). Only do that on your own network."
     )
     if not models.transcription:
-        _note(
-            "Lemonade has no speech-to-text model downloaded yet. Whisper-Base is small and a good start."
-        )
+        _note("Lemonade has no speech-to-text model downloaded yet. Whisper-Small is a good start.")
 
     def apply() -> str | None:
         config_.model = model.value or ""

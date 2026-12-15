@@ -343,9 +343,10 @@ class FakeServer:
         self.loads.append(name)
 
 
-def test_models_built_for_streaming_come_first():
-    names = ["Whisper-Base", "Moonshine-Small-Streaming", "Whisper-Tiny"]
-    assert preferred(names, PREFERRED_LIVE_MODELS) == "Moonshine-Small-Streaming"
+def test_the_live_order_is_whisper_small_then_moonshine_then_the_rest():
+    names = ["Whisper-Base", "Moonshine-Small-Streaming", "Whisper-Small", "Whisper-Tiny"]
+    assert preferred(names, PREFERRED_LIVE_MODELS) == "Whisper-Small"
+    assert preferred(names[:2] + names[3:], PREFERRED_LIVE_MODELS) == "Moonshine-Small-Streaming"
     assert preferred(["Whisper-Tiny", "Whisper-Base"], PREFERRED_LIVE_MODELS) == "Whisper-Base"
 
 

@@ -131,6 +131,13 @@ def module_with(client: FakeSpeechClient, settings: Settings | None = None) -> S
     return SpeechModule(settings or Settings(), client)
 
 
+def test_whisper_small_comes_first_then_moonshine_then_the_smaller_whisper_models():
+    names = ["Whisper-Base", "Moonshine-Small-Streaming", "Whisper-Small", "Whisper-Tiny"]
+    assert preferred(names) == "Whisper-Small"
+    assert preferred(["Whisper-Base", "Moonshine-Small-Streaming"]) == "Moonshine-Small-Streaming"
+    assert preferred(["Whisper-Base", "Moonshine-Medium-Streaming"]) == "Whisper-Base"
+
+
 def test_the_smaller_good_model_is_preferred_and_unknown_ones_come_last():
     assert preferred(["Whisper-Large-v3", "Whisper-Base", "Whisper-Tiny"]) == "Whisper-Base"
     assert preferred(["Some-Other-ASR", "Whisper-Tiny"]) == "Whisper-Tiny"

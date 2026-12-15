@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.44 - 15-12-2026
+
+### Changed
+
+- **A better default speech model.** With the speech-to-text and live dictation models left blank, dictation (live or not) now picks Whisper-Small when Lemonade has it, which runs on the graphics chip and keeps the punctuation, then Moonshine-Small-Streaming (quicker, but runs on the processor and drops some commas and full stops), then Whisper-Base. Choose a model in Settings > Speech to override.
+
 ## 0.3.43 - 15-12-2026
 
 ### Added

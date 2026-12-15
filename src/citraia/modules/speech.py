@@ -7,7 +7,7 @@ recording goes no further than your own Lemonade Server, so nothing leaves your 
 The module has no tools for the assistant: it exists so it can be switched on and off with the others (Settings >
 Modules) and so the model and language have a home in the settings. The work is deliberately small:
 
-* choose the model (the one in Settings, or a Whisper model Lemonade has downloaded, smaller ones first),
+* choose the model (the one in Settings, or a Moonshine or Whisper model Lemonade has downloaded, smaller ones first),
 * refuse a recording that is empty or too long to be sensible,
 * ask Lemonade, and turn any failure into a sentence a person can act on.
 
@@ -30,23 +30,26 @@ from citraia.modules.tool import Tool
 # dictates into a message box, and well under the 100 MB Lemonade itself accepts.
 MAX_AUDIO_BYTES = 25_000_000
 
-# Which downloaded model to use when none is chosen: Base is quick and good enough for ordinary speech, and the larger
-# ones follow in order of cost. Anything else that transcribes comes last.
+# Which downloaded model to use when none is chosen: Whisper Small runs on the graphics chip and keeps the punctuation,
+# Moonshine is quicker but runs on the processor and drops some, Base is the small fallback, and the larger ones follow
+# in order of cost. Anything else that transcribes comes last.
 PREFERRED_MODELS = (
-    "Whisper-Base",
     "Whisper-Small",
+    "Moonshine-Small-Streaming",
+    "Whisper-Base",
+    "Moonshine-Medium-Streaming",
     "Whisper-Large-v3-Turbo",
     "Whisper-Medium",
     "Whisper-Tiny",
     "Whisper-Large-v3",
 )
 
-# The same idea for live dictation: the models built to work on a stream come first, then Whisper.
+# The same idea for live dictation, which only the models Lemonade labels for it can do.
 PREFERRED_LIVE_MODELS = (
-    "Moonshine-Small-Streaming",
-    "Moonshine-Medium-Streaming",
-    "Whisper-Base",
     "Whisper-Small",
+    "Moonshine-Small-Streaming",
+    "Whisper-Base",
+    "Moonshine-Medium-Streaming",
     "Moonshine-Tiny-Streaming",
     "Whisper-Tiny",
     "Whisper-Large-v3-Turbo",
@@ -56,11 +59,11 @@ PREFERRED_LIVE_MODELS = (
 
 NO_LIVE_MODEL = (
     "Lemonade has no model downloaded that can transcribe live. Download one in Lemonade (for example "
-    "Moonshine-Small-Streaming or Whisper-Base), then try again."
+    "Whisper-Small or Moonshine-Small-Streaming), then try again."
 )
 
 NO_MODEL = (
-    "Lemonade has no speech-to-text model downloaded. Download one in Lemonade (Whisper-Base is small and a good "
+    "Lemonade has no speech-to-text model downloaded. Download one in Lemonade (Whisper-Small is a good "
     "start), then try again."
 )
 

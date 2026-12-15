@@ -272,7 +272,7 @@ class ImageSettings(BaseModel):
 class SpeechSettings(BaseModel):
     model_config = ConfigDict(validate_assignment=True)
 
-    # Which speech-to-text model turns the microphone into text. Empty = a Whisper model Lemonade has downloaded.
+    # Which speech-to-text model turns the microphone into text. Empty = a Moonshine or Whisper model Lemonade has downloaded.
     model: str = ""
     # The language spoken, as Whisper's short code ("en"). Empty = let the model work it out, which is slower
     # and sometimes wrong on short phrases.
