@@ -21,6 +21,7 @@ from citraia.lemonade import ToolCall
 from citraia.lemonade.events import RequestStats
 from citraia.storage import Database
 from citraia.storage.migrations import MIGRATIONS, apply_migrations
+from citraia.webui.stats import SessionTotals
 from tests.test_tool_loop import RoundsStreamer, answer_round, make, tool_round
 
 NOW = datetime(2026, 10, 6, 12, 0, tzinfo=UTC)
@@ -38,6 +39,7 @@ def request(
     title: str = "Chat",
     scheduled: bool = False,
     at: datetime | None = None,
+    reply: float = 0.0,
 ) -> UsageRequest:
     return UsageRequest(
         at=at or NOW - timedelta(days=days_ago),
@@ -49,6 +51,7 @@ def request(
         tokens_per_second=speed,
         time_to_first_token=first,
         scheduled=scheduled,
+        reply_seconds=reply,
     )
 
 
@@ -330,3 +333,42 @@ async def test_a_conversation_saves_the_model_with_every_request_it_made():
     ]
     assert len(repo.usage_requests()) == 2  # two requests: one for the tool, one for the answer
     assert [u.name for u in repo.usage_tool_uses()] == ["search"]
+
+
+async def test_the_time_a_whole_exchange_took_is_saved_on_its_last_reply_only():
+    streamer = RoundsStreamer(tool_round("Looking. "), answer_round("Done."))
+    conversation, repo = make(streamer)
+
+    reply = await conversation.send("Find otters")
+
+    assert reply.stats is not None and reply.stats.reply_seconds > 0
+    (session,) = repo.list_sessions()
+    stored = [m for m in repo.list_messages(session.id) if m.stats is not None]
+    assert [m.stats.reply_seconds > 0 for m in stored if m.stats] == [False, True]
+    assert [r.reply_seconds > 0 for r in repo.usage_requests()] == [False, True]
+
+
+def test_replies_saved_before_the_time_was_recorded_still_load():
+    stats = RequestStats(
+        **{"prompt_tokens": 10, "input_tokens": 10, "output_tokens": 5, "tokens_per_second": 30.0}
+    )
+    assert stats.reply_seconds == 0.0
+
+
+def test_the_average_reply_time_leaves_out_replies_that_did_not_record_it():
+    totals = totals_of([request(reply=10.0), request(reply=20.0), request(reply=0.0)])
+    assert totals.reply_seconds == 15.0
+    assert totals_of([request()]).reply_seconds == 0.0
+
+
+def test_two_requests_of_one_exchange_add_their_times_when_combined():
+    first = RequestStats(output_tokens=3, reply_seconds=0.0)
+    later = RequestStats(output_tokens=5, reply_seconds=12.5)
+    assert first.plus(later).reply_seconds == 12.5
+
+
+def test_the_active_time_of_a_chat_adds_up_the_exchanges_and_ignores_unrecorded_ones():
+    totals = SessionTotals()
+    for seconds in (30.0, 0.0, 90.0):
+        totals.add(RequestStats(output_tokens=1, reply_seconds=seconds))
+    assert totals.seconds == 120.0

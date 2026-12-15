@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from dataclasses import replace
 
 import pytest
 
@@ -142,7 +143,8 @@ async def test_stats_of_every_request_are_reported():
 
     reply = await conversation.send("go")
 
-    assert reply.stats == last
+    assert reply.stats is not None
+    assert replace(reply.stats, reply_seconds=0.0) == last  # the exchange's own time is added to it
     assert reply.round_stats == (first, last)
 
 

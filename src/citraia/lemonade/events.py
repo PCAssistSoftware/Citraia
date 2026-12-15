@@ -86,6 +86,9 @@ class RequestStats:
     output_tokens: int = 0
     tokens_per_second: float = 0.0
     time_to_first_token: float = 0.0  # seconds
+    # How long the whole exchange took, tools included, from sending to saving. Only the last request of an exchange
+    # carries it (0 on the others, and on replies saved before it was recorded).
+    reply_seconds: float = 0.0
 
     def plus(self, later: RequestStats) -> RequestStats:
         """Combine two requests of one turn (a reply that needed tools takes several requests).
@@ -100,6 +103,7 @@ class RequestStats:
             output_tokens=self.output_tokens + later.output_tokens,
             tokens_per_second=later.tokens_per_second,
             time_to_first_token=self.time_to_first_token,
+            reply_seconds=self.reply_seconds + later.reply_seconds,
         )
 
     def summary(self) -> str:

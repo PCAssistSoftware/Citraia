@@ -366,6 +366,7 @@ class ChatRepository:
                     output_tokens=stats.output_tokens,
                     tokens_per_second=stats.tokens_per_second,
                     time_to_first_token=stats.time_to_first_token,
+                    reply_seconds=stats.reply_seconds,
                     scheduled=bool(row["scheduled"]),
                 )
             )

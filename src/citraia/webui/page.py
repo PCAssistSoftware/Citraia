@@ -1213,6 +1213,8 @@ class ChatPage:
                 reply.stats,
             ):  # one entry per request (tools: several)
                 self.totals.add(stats)
+            if reply.stats is not None:  # the per-request numbers above carry no reply time
+                self.totals.seconds += reply.stats.reply_seconds
             self._set_last_stats(reply.stats)
             completed = True
         finally:

@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from citraia.chats import format_duration
+from citraia.chats import format_duration, format_reply_time
 from citraia.modules.scheduler import JobOutcome
 from tests.test_scheduler import FakeLemonade as SchedulerLemonade
 from tests.test_scheduler import (
@@ -39,6 +39,14 @@ END_NOTE = re.compile(r"^This run ended at \d\d:\d\d on \d\d/\d\d/\d{4} and took
 )
 def test_a_duration_is_written_the_way_a_person_would_say_it(seconds: float, words: str):
     assert format_duration(seconds) == words
+
+
+@pytest.mark.parametrize(
+    ("seconds", "words"),
+    [(0.2, "under 1 s"), (0.6, "1 s"), (45, "45 s"), (760, "12 min 40 s")],
+)
+def test_a_very_quick_reply_reads_under_one_second_not_zero(seconds: float, words: str):
+    assert format_reply_time(seconds) == words
 
 
 async def test_a_finished_run_ends_its_chat_with_when_it_ended_and_how_long_it_took():

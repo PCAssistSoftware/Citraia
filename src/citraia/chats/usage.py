@@ -44,6 +44,7 @@ class UsageRequest:
     tokens_per_second: float
     time_to_first_token: float
     scheduled: bool  # the chat was made by a scheduled job
+    reply_seconds: float = 0.0  # how long the whole exchange took; 0 when it was not recorded
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +65,7 @@ class Totals:
     output_tokens: int = 0
     tokens_per_second: float = 0.0  # average, weighted by how many tokens each request produced
     time_to_first_token: float = 0.0  # average, in seconds
+    reply_seconds: float = 0.0  # average time for a whole reply, over those that recorded it
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,12 +130,14 @@ def totals_of(requests: list[UsageRequest]) -> Totals:
     weight = sum(r.output_tokens for r in timed)
     speed = sum(r.tokens_per_second * r.output_tokens for r in timed) / weight if weight else 0.0
     waits = [r.time_to_first_token for r in requests if r.time_to_first_token > 0]
+    replies = [r.reply_seconds for r in requests if r.reply_seconds > 0]
     return Totals(
         requests=len(requests),
         input_tokens=sum(r.input_tokens for r in requests),
         output_tokens=output,
         tokens_per_second=speed,
         time_to_first_token=sum(waits) / len(waits) if waits else 0.0,
+        reply_seconds=sum(replies) / len(replies) if replies else 0.0,
     )
 
 

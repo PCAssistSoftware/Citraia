@@ -26,6 +26,7 @@ from citraia.chats.text import (
     auto_title,
     build_fts_query,
     format_duration,
+    format_reply_time,
     relative_time,
 )
 
@@ -57,6 +58,7 @@ __all__ = [
     "build_system_prompt",
     "export_markdown",
     "format_duration",
+    "format_reply_time",
     "relative_time",
     "safe_filename",
 ]

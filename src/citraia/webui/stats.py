@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from nicegui import ui
 
+from citraia.chats import format_reply_time
 from citraia.lemonade.client import LemonadeError
 from citraia.lemonade.events import RequestStats
 from citraia.lemonade.models import SystemStats
@@ -20,11 +21,15 @@ from citraia.webui.bubbles import ToolChip
 class SessionTotals:
     input_tokens: int = 0
     output_tokens: int = 0
+    seconds: float = (
+        0.0  # time spent waiting for replies: the sum of the exchanges, so idle hours do not count
+    )
 
     def add(self, stats: RequestStats | None) -> None:
         if stats is not None:
             self.input_tokens += stats.input_tokens
             self.output_tokens += stats.output_tokens
+            self.seconds += stats.reply_seconds
 
 
 def _tile(value: str, label: str, *, color: str = "primary") -> None:
@@ -258,11 +263,20 @@ class StatsPanel:
                 _tile(f"{last.output_tokens:,}" if last else "0", "Output tokens")
                 _tile(f"{last.tokens_per_second:.1f}" if last else "0.0", "Tokens / sec")
                 _tile(f"{last.time_to_first_token:.2f}s" if last else "0.00s", "First token")
+                _tile(
+                    format_reply_time(last.reply_seconds) if last and last.reply_seconds else "-",
+                    "Reply time",
+                )
         with ui.card().props("flat bordered").classes("w-full"):
             ui.label("This chat").classes("text-weight-medium")
             with ui.grid(columns=2).classes("w-full"):
                 _tile(f"{self._totals.input_tokens:,}", "Total input", color="positive")
                 _tile(f"{self._totals.output_tokens:,}", "Total output", color="positive")
+                _tile(
+                    format_reply_time(self._totals.seconds) if self._totals.seconds else "-",
+                    "Active time",
+                    color="positive",
+                )
         if self._plan is not None:
             with ui.card().props("flat bordered").classes("w-full").mark("plan-card"):
                 ui.label(f"Plan ({len(self._plan.done)} of {len(self._plan.steps)} done)").classes(

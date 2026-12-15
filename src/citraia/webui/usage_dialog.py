@@ -20,6 +20,7 @@ from datetime import UTC, datetime, time, timedelta, tzinfo
 
 from nicegui import ui
 
+from citraia.chats import format_reply_time
 from citraia.chats.usage import (
     ALL_MODELS,
     UNKNOWN_MODEL,
@@ -250,6 +251,10 @@ class UsageScreen:
                 f"{totals.time_to_first_token:.1f} s" if totals.time_to_first_token else "-",
                 "Average first token",
             )
+            _tile(
+                format_reply_time(totals.reply_seconds) if totals.reply_seconds else "-",
+                "Average reply time",
+            )
 
         ui.label(f"Tokens per {report.bucket_kind}").classes("text-weight-medium q-mt-sm")
         _token_chart(report)
@@ -264,6 +269,7 @@ class UsageScreen:
                 _column("output", "Tokens out", js_format=THOUSANDS),
                 _column("speed", "Avg tok/s", js_format=SPEED),
                 _column("first", "Avg first token", js_format=SECONDS),
+                _column("reply", "Avg reply time", js_format=SECONDS),
                 _column("slowest", "Slowest start", js_format=SECONDS),
             ],
             [
@@ -274,6 +280,7 @@ class UsageScreen:
                     "output": row.totals.output_tokens,
                     "speed": row.totals.tokens_per_second,
                     "first": row.totals.time_to_first_token,
+                    "reply": row.totals.reply_seconds,
                     "slowest": row.slowest_start,
                 }
                 for row in report.models
@@ -319,6 +326,7 @@ class UsageScreen:
             "Tokens in is what the model had to process for each request; the part of the conversation it had "
             "already stored is not counted again. A reply that uses tools takes several requests.",
             "Speed is averaged by how long each answer was, so a long answer counts for more than a short one.",
+            "Reply time is how long a whole answer took, tools included. Replies saved before it was recorded are left out of that average.",
         ]
         if UNKNOWN_MODEL in report.available_models:
             notes.append(

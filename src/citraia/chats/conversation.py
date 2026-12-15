@@ -35,7 +35,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Protocol
 
@@ -557,6 +557,7 @@ class Conversation:
         (a Stop button), the part of the answer received so far is saved and ``CancelledError`` is
         raised again.
         """
+        started = time.monotonic()  # for how long the whole exchange took
         await self._refresh_system_prompt()
         await self._compact_if_needed(on_event)
         modules_added = await self._ask_context(
@@ -814,6 +815,11 @@ class Conversation:
             raise
 
         assert reply is not None  # the loop always ends by building the reply (max_rounds >= 1)
+        if reply.stats is not None:
+            reply = replace(
+                reply,
+                stats=replace(reply.stats, reply_seconds=time.monotonic() - started),
+            )
         if reply.stats is not None:
             self._context_tokens = reply.stats.prompt_tokens + reply.stats.output_tokens
         if reply.text:

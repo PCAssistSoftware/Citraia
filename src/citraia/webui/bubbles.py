@@ -31,6 +31,7 @@ from citraia.chats import (
     StoredMessage,
     ToolFinished,
     ToolStarted,
+    format_duration,
 )
 from citraia.lemonade import PromptProgress, ReasoningDelta, TextDelta
 from citraia.lemonade.events import RequestStats, ToolCall
@@ -545,7 +546,10 @@ class AssistantBubble:
 
     def _show_stats(self, stats: RequestStats | None) -> None:
         if stats is not None:
-            self._stats_label.text = stats.summary()
+            line = stats.summary()
+            if stats.reply_seconds >= 1:  # replies saved before it was recorded show nothing
+                line += f" | took {format_duration(stats.reply_seconds)}"
+            self._stats_label.text = line
         self._footer.set_visibility(bool(self._text))
 
     def _note_text(self, text: str) -> None:

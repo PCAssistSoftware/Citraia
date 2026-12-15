@@ -129,6 +129,11 @@ def format_duration(seconds: float) -> str:
     return f"{secs} s"
 
 
+def format_reply_time(seconds: float) -> str:
+    """How long a reply took: like ``format_duration``, but a very quick one reads "under 1 s", not "0 s"."""
+    return "under 1 s" if seconds < 0.5 else format_duration(seconds)
+
+
 def relative_time(then: datetime, now: datetime | None = None, tz: tzinfo | None = None) -> str:
     """A short "how long ago": ``now``, ``5m``, ``3h``, ``Yesterday``, ``4d``, then a date like ``2 Oct``.
 

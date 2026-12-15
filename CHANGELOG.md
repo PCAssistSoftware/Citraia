@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.40 - 15-12-2026
+
+### Added
+
+- **How long a reply took.** Under each new reply the statistics line now ends with "took 3 min 12 s": the whole exchange, from sending your message to the answer being saved, tools and searches included. The Stats panel has a **Reply time** tile for the last reply and an **Active time** tile for the chat (the replies added together, so hours spent away from the chat do not count). The usage screen shows an **Average reply time** tile and an **Avg reply time** column for each model. Replies saved before this version show nothing, and are left out of the averages.
+
 ## 0.3.39 - 15-12-2026
 
 ### Added

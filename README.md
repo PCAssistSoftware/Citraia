@@ -200,8 +200,8 @@ These work with `citraia-web` (the web app) and `citraia` (the terminal chat). F
 - A tool call cut in half by a reply length limit (a long file being written, say) is not run, and the model is told why, so it can make the call shorter
 - A **model picker** grouped by type (Chat, Image, Embedding, Other), read live from Lemonade, with an info button for the model's details, the real launch arguments and whether it **fits in memory**, and a stopwatch while a
   model loads. Pick an image model and what you type is drawn as a picture
-- Statistics for each reply (tokens in and out, speed, time to first token) and for the chat, a **Lemonade server** card showing how busy the server is (processor, graphics and memory), a **context ring** beside the Send button, measured against the context size the model was loaded with (hover for the numbers) whose breakdown uses Lemonade's own tokenizer, and
-  progress shown while a long prompt is read, and a **usage screen** (tokens and speed over time, per model and per tool, from every request the app has saved)
+- Statistics for each reply (tokens in and out, speed, time to first token, how long the whole reply took) and for the chat (with the active time spent waiting for replies), a **Lemonade server** card showing how busy the server is (processor, graphics and memory), a **context ring** beside the Send button, measured against the context size the model was loaded with (hover for the numbers) whose breakdown uses Lemonade's own tokenizer, and
+  progress shown while a long prompt is read, and a **usage screen** (tokens and speed over time, average reply times, per model and per tool, from every request the app has saved)
 - Hover over a message for the date and time it was sent, and over a tool call for the time it ran (to the second)
 - A round **scroll-to-bottom** button appears over a long chat when you have scrolled up, and takes you back to the newest message
 - **Attachments**: a picture for a vision model, or a PDF, Word, Excel, text or Markdown file to talk about
