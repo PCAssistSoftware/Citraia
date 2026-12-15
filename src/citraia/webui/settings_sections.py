@@ -752,6 +752,14 @@ def build_backup(settings: Settings, module: AutoBackupModule | None) -> Applier
 # --- Modules ---------------------------------------------------------------------------------------------------
 
 
+def module_summary(module: Module) -> str:
+    """The line under a module's switch: what it does, and the names of its tools (unless the module opts out)."""
+    tool_names = (
+        ", ".join(tool.name for tool in module.get_tools()) if module.list_tools_in_settings else ""
+    )
+    return f"{module.description} Tools: {tool_names}." if tool_names else module.description
+
+
 def build_modules(settings: Settings, registry: ModuleRegistry | None) -> Applier:
     if registry is None:
         _note("Modules are not available.")
@@ -764,9 +772,7 @@ def build_modules(settings: Settings, registry: ModuleRegistry | None) -> Applie
     for module in registry.modules:
         with ui.column().classes("w-full gap-0"):
             switches[module.config_key] = ui.switch(module.name, value=module.enabled)
-            tool_names = ", ".join(tool.name for tool in module.get_tools())
-            tools_text = f" Tools: {tool_names}." if tool_names else ""
-            ui.label(f"{module.description}{tools_text}").classes("text-caption lr-muted q-ml-xl")
+            ui.label(module_summary(module)).classes("text-caption lr-muted q-ml-xl")
     rounds = (
         ui.number(
             "Most tool rounds for one message",

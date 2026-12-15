@@ -5,15 +5,16 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from nicegui import ui
 from nicegui.testing import User
 
 from citraia import config
+from citraia.config import Settings
 from citraia.modules import MemoryModule
-from citraia.modules.base import ChatContext
+from citraia.modules.base import ChatContext, Module
 from citraia.webui.context import AppContext
 from citraia.webui.inspectors import filter_problems, read_tail
 from citraia.webui.settings_sections import (
@@ -408,6 +409,26 @@ async def test_the_modules_list_includes_auto_backup_and_it_starts_off(user: Use
     await user.should_see("Auto-backup")
     backup = [e for e in user.find(kind=ui.switch).elements if e.text == "Auto-backup"]
     assert len(backup) == 1 and backup[0].value is False
+
+
+def test_a_module_lists_its_tools_but_mcp_only_says_what_it_does():
+    from citraia.modules.mcp.module import McpModule
+    from citraia.webui.settings_sections import module_summary
+
+    class Tool:
+        name = "do_it"
+
+    class Plain(Module):
+        name, config_key, description = "Plain", "plain", "Does things."
+
+        def get_tools(self) -> list[Any]:
+            return [Tool()]
+
+    assert module_summary(Plain(Settings())) == "Does things. Tools: do_it."
+    assert McpModule.list_tools_in_settings is False
+    assert module_summary(McpModule.__new__(McpModule)) == (
+        "Connect to MCP servers (email, files, databases, ...) and use the tools they offer."
+    )
 
 
 # --- the "view" dialogs -------------------------------------------------------------------------------------------

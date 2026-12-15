@@ -80,6 +80,9 @@ class McpModule(Module):
     description = (
         "Connect to MCP servers (email, files, databases, ...) and use the tools they offer."
     )
+    list_tools_in_settings = (
+        False  # there can be dozens; the MCP servers section shows them per server
+    )
 
     def __init__(
         self, settings: Settings, repo: McpServerRepository, *, log_dir: Path | None = None

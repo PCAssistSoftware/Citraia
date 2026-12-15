@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.45 - 15-12-2026
+
+### Fixed
+
+- **Settings > Modules no longer lists every MCP tool.** The MCP servers line used to run on with the name of every tool from every connected server. It now just says what the module does; each server's tools are in the MCP servers section.
+
 ## 0.3.44 - 15-12-2026
 
 ### Changed

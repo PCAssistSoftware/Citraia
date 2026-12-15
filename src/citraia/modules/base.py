@@ -65,6 +65,9 @@ class Module(ABC):
     config_key: str  # the key in settings.json's modules.enabled, e.g. "web_search"
     description: str  # one line shown under the name
     enabled_by_default: bool = True
+    # Settings > Modules adds the module's tool names under its description. A module whose tools come and go with
+    # what it is connected to (MCP servers) turns this off: its own section lists them.
+    list_tools_in_settings: bool = True
 
     def __init__(self, settings: Settings) -> None:
         # The *same* Settings object the rest of the app uses, so a change made in the Settings dialog
