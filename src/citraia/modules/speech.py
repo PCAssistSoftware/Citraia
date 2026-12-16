@@ -22,6 +22,7 @@ Python ideas used here:
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from citraia.config import Settings
@@ -109,6 +110,15 @@ MAX_SPEAK_CHARS = 2000
 MIN_SPEED, MAX_SPEED = 0.5, 2.0  # what the voice model accepts
 MIN_PITCH, MAX_PITCH = -6.0, 12.0  # semitones
 MAX_PAUSE = 3.0  # seconds
+
+
+def spoken_name(text: str) -> str:
+    """``text`` with the app's name respelled so the voice says it right (it would say "sit-ree-ah").
+
+    Done where the text meets the voice, so every way of speaking (a reply, Try this voice) gets it.
+    """
+    return re.sub(r"\bCitraia\b", "Sitray-uh", text, flags=re.IGNORECASE)
+
 
 NO_VOICE_MODEL = "Lemonade has no text-to-speech model downloaded. Download kokoro-v1 in Lemonade, then try again."
 
@@ -201,7 +211,7 @@ class SpeechModule(Module):
         form's values before they are saved). The recording is made ``rate_for(pitch)`` times slower than the speed
         asked for, because the browser plays it that much faster to raise the pitch.
         """
-        text = text.strip()
+        text = spoken_name(text.strip())
         if not text:
             raise SpeechError("There is nothing to read.")
         if len(text) > MAX_SPEAK_CHARS:

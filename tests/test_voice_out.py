@@ -739,3 +739,12 @@ def test_the_voice_list_is_american_and_british_english_with_heart_first_and_as_
     assert SpeechSettings().voice == "af_heart"
     assert all(v[:2] in ("af", "am", "bf", "bm") for v in voices)
     assert len(voices) == 27 and "am_santa" not in voices
+
+
+async def test_the_apps_name_is_respelled_when_it_reaches_the_voice(user: User, voice_web):
+    _, lemonade = voice_web
+    await user.open("/")
+    await user.http_client.post(
+        ROUTE, json={"text": "Hello, I am Citraia."}
+    )  # as Try this voice sends it
+    assert lemonade.spoken[-1][0] == "Hello, I am Sitray-uh."

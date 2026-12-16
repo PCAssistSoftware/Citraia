@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.50 - 16-12-2026
+
+### Fixed
+
+- **The app's name is now said properly everywhere.** The respelling added in 0.3.49 was only applied to answers read aloud; the sample said by Try this voice still said "sit-ree-ah". It is now applied where the text reaches the voice, so every way of speaking gets it.
+
 ## 0.3.49 - 16-12-2026
 
 ### Fixed
