@@ -19,6 +19,7 @@ import sys
 import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from nicegui import app, ui
 
@@ -35,6 +36,7 @@ from citraia.webui.context import AppContext, set_context
 from citraia.webui.dictation import serve_dictation
 from citraia.webui.live_dictation import serve_live_dictation
 from citraia.webui.page import register_pages
+from citraia.webui.tls import ensure_certificate
 from citraia.webui.voice_out import serve_speak
 
 # The name of an environment variable, not a password (hence the scanner exemption).
@@ -62,6 +64,19 @@ def build_parser() -> argparse.ArgumentParser:
         " variable, because command-line arguments are visible to other programs)",
     )
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument(
+        "--https",
+        action="store_true",
+        help="serve over https:// with a certificate Citraia makes for itself (the first time, each browser shows a"
+        ' one-off "not secure" warning; the microphone only works from other computers over https)',
+    )
+    parser.add_argument(
+        "--https-name",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="an extra name or address the page is reached by, added to the certificate (repeat for more)",
+    )
     parser.add_argument("--base-url", help="Lemonade API address, e.g. http://localhost:13305/v1/")
     parser.add_argument(
         "--data-dir",
@@ -91,11 +106,12 @@ def serve_attachments(data_dir: Path) -> None:
     app.add_static_files(ATTACHED_URL, folder)
 
 
-def page_url(host: str, port: int) -> str:
+def page_url(host: str, port: int, *, https: bool = False) -> str:
     """The address to open for a server listening on ``host``: a wildcard address means "this computer"."""
     # Only a comparison: nothing is bound to the wildcard address here (hence the scanner exemption).
     shown = "127.0.0.1" if host in ("", "0.0.0.0", "::") else host  # nosec B104
-    return f"http://[{shown}]:{port}" if ":" in shown else f"http://{shown}:{port}"
+    scheme = "https" if https else "http"
+    return f"{scheme}://[{shown}]:{port}" if ":" in shown else f"{scheme}://{shown}:{port}"
 
 
 def open_browser(url: str) -> None:
@@ -160,6 +176,19 @@ def main(argv: Sequence[str] | None = None) -> None:
             "WARNING: listening on the network with no password. Anyone who can reach this address can read your "
             f"chats and make the assistant run its tools. Set {PASSWORD_ENV} (or --password) first."
         )
+    secure: dict[str, Any] = {}
+    if args.https:
+        certificate = ensure_certificate(data_dir, args.https_name)
+        secure = {
+            "ssl_certfile": str(certificate.certfile),
+            "ssl_keyfile": str(certificate.keyfile),
+        }
+        if certificate.created:
+            print(
+                f'Made a certificate for https:// in {certificate.certfile.parent}. Each browser shows a "not secure"'
+                " warning the first time (nothing vouches for a certificate Citraia made itself): choose Advanced,"
+                " then continue to the page. After that the microphone works."
+            )
     set_context(context)
     if context.modules is not None:
         app.on_startup(context.modules.start_enabled)  # modules start once the server is up
@@ -173,7 +202,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     register_pages()
 
     print(f"Settings: {context.settings_file}")
-    url = page_url(args.host, args.port)
+    url = page_url(args.host, args.port, https=args.https)
     print(f"Open {url}")
     if not args.no_browser:
         app.on_startup(
@@ -189,6 +218,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             show=False,  # the browser is opened by open_browser above
             show_welcome_message=False,
             storage_secret=load_or_create_secret(data_dir),  # signs the login cookie
+            **secure,  # the certificate and key, when serving over https
         )
     except KeyboardInterrupt:
         # Ctrl+C. The server has already shut down properly (the modules and the database are closed by the shutdown

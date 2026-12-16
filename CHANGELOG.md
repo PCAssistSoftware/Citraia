@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.53 - 16-12-2026
+
+### Added
+
+- **Built-in `https://`.** `citraia-web --https` makes a certificate for this computer (its name and network addresses, plus any `--https-name`) the first time, keeps it in the data folder, and serves the page over `https://`. That lets the browser use the microphone from another computer. Each browser shows a one-off "not secure" warning, because nothing vouches for a certificate Citraia made itself; choose Advanced and continue. The certificate is made again when the computer's addresses change or it is close to expiring. `citraia-web service install` asks about it (or takes `--https` / `--no-https`). This also keeps the login password from travelling in the clear. New dependency: `cryptography`.
+
 ## 0.3.52 - 16-12-2026
 
 ### Added

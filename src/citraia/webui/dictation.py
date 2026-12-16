@@ -329,7 +329,8 @@ window.lrMic = (function () {
 INSECURE_MESSAGE = (
     "The browser only allows the microphone on a secure address (https://, or localhost). This page was opened "
     "from a plain http:// address on another computer, so the browser blocks it. Either open the app as "
-    "http://localhost, tunnel the port over SSH, serve it over https, or tell this browser to trust the address "
+    'http://localhost, start Citraia with --https (the browser asks once to continue past a "not secure" warning), '
+    "tunnel the port over SSH, or tell this browser to trust the address "
     "(Chrome: chrome://flags/#unsafely-treat-insecure-origin-as-secure, Edge: edge://flags/#unsafely-treat-insecure-origin-as-secure; "
     "add this page's address, for example http://server:8080, enable the flag and relaunch). Only do that on your own network."
 )

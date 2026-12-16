@@ -74,8 +74,14 @@ def install(
     yes: Answers | None = None,
     interactive: bool = True,
     environ: dict[str, str] | None = None,
+    ask_https: bool = False,
 ) -> int:
-    """Run ``service install``. ``yes`` holds the answers to yes/no questions, ``passwords`` what is typed hidden."""
+    """Run ``service install``. ``yes`` holds the answers to yes/no questions, ``passwords`` what is typed hidden.
+
+    The question about https is switched off unless a test asks for it, so the older tests keep their own answers.
+    """
+    if not ask_https and "--https" not in arguments and "--no-https" not in arguments:
+        arguments = (*arguments, "--no-https")
     lines: list[str] = []
     code = service.main(
         ["install", *arguments],
@@ -396,3 +402,40 @@ def test_the_web_command_hands_service_over_to_this_module(monkeypatch: pytest.M
 
     assert stop.value.code == 0
     assert seen == [["status"]]
+
+
+# --- https ----------------------------------------------------------------------------------------------------------------
+
+
+def test_a_network_install_asks_about_https_and_passes_the_answer_on(fake_linux: Path) -> None:
+    system = FakeSystem()
+    # network question not asked (--network), then https (yes), then the password questions (no password wanted)
+    assert (
+        install(system, Answers("pw", "pw"), "--network", yes=Answers("y", "y"), ask_https=True)
+        == 0
+    )
+    unit = service.unit_path().read_text(encoding="utf-8")
+    assert "--https" in unit
+    assert "https://localhost:8080" in said()
+
+
+def test_answering_no_to_https_keeps_plain_http(fake_linux: Path) -> None:
+    system = FakeSystem()
+    install(system, Answers("pw", "pw"), "--network", yes=Answers("n", "y"), ask_https=True)
+    assert "--https" not in service.unit_path().read_text(encoding="utf-8")
+    assert "http://localhost:8080" in said()
+
+
+def test_the_flag_gives_https_without_asking(fake_linux: Path) -> None:
+    system = FakeSystem()
+    answers = Answers("y")  # only the question about a password
+    install(system, Answers("pw", "pw"), "--network", "--https", yes=answers)
+    assert "--https" in service.unit_path().read_text(encoding="utf-8")
+    assert not any("https://" in question for question in answers.asked)
+
+
+def test_a_computer_only_install_never_asks_about_https(fake_linux: Path) -> None:
+    system = FakeSystem()
+    answers = Answers("n")  # no password
+    install(system, Answers(), "--local-only", yes=answers)
+    assert not any("https://" in question for question in answers.asked)

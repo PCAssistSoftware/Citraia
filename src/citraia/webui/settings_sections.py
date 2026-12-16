@@ -630,7 +630,8 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
     )
     _note(
         "Your browser only allows the microphone on a secure address (https:// or localhost). From another computer "
-        "over plain http, tunnel the port over SSH or allow the address in the browser's own settings "
+        'over plain http, start Citraia with --https (the browser asks once to continue past a "not secure" warning), '
+        "tunnel the port over SSH or allow the address in the browser's own settings "
         "(Chrome: chrome://flags/#unsafely-treat-insecure-origin-as-secure, Edge: edge://flags/#unsafely-treat-insecure-origin-as-secure; add this page's address, for example http://server:8080). Only do that on your own network."
     )
     if not models.transcription:

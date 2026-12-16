@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "citraia"
-version = "0.3.52"
+version = "0.3.53"
 description = "Citraia - a local AI agent for Lemonade Server (Python edition)"
 readme = "README.md"
 license = "MIT"
@@ -31,6 +31,7 @@ dependencies = [
     "Pillow>=10",     # shrinks and re-encodes an attached picture for a vision model
     "aiohttp>=3.9",   # WebSocket client for Lemonade's live server log
     "tzlocal>=5",     # the computer's own time zone, for cron schedules
+    "cryptography>=42",  # makes the self-signed certificate for --https
     "starlette>=0.37",  # the web framework NiceGUI is built on: the login middleware uses it directly
     # FastAPI (under NiceGUI) needs this library but allows any version from 1.44. Version 1.46.0 changed the
     # signature of get_logger, which FastAPI still calls the old way, so every page answers with an error (500).

@@ -148,7 +148,9 @@ To run it without keeping a terminal open, and to have it start with the compute
 
 Every page then asks for the password once, and the header has a Log out button to end the login in that browser. It travels over plain HTTP, so use it on a network you trust, and never make the port reachable from the internet. Without a password, listening on the network prints a warning.
 
-**The microphone needs a secure address.** A browser only lets a page record from the microphone on `https://` or `localhost`, so the dictation button is blocked when you open Citraia from another computer by a plain `http://name:8080` address. The button tells you so. There are three ways round it:
+**The microphone needs a secure address.** A browser only lets a page record from the microphone on `https://` or `localhost`, so the dictation button is blocked when you open Citraia from another computer by a plain `http://name:8080` address. The button tells you so. There are four ways round it:
+
+- **Let Citraia serve `https://` itself** (the easiest). Start it with `--https`: `citraia-web --host 0.0.0.0 --https`, or install the service with `citraia-web service install --https` (the installer also asks). The first time, Citraia makes a certificate for this computer's name and network addresses and keeps it in the data folder (`tls`). Then open `https://name:8080` (note the `s`). Because nothing vouches for a certificate Citraia made itself, each browser shows a "not secure" warning the first time: choose **Advanced**, then continue to the page, and the microphone works from then on. Plain `http://` stops working on that port once `--https` is on. If you reach the page by a name or address the certificate does not list, add it with `--https-name NAME` (repeat for several); the certificate is made again when the computer's addresses change.
 
 - **Tell the browser to trust your address** (Chrome and Edge). Open the flags page for your browser:
 
@@ -159,7 +161,7 @@ Every page then asks for the password once, and the header has a Log out button 
 - **Forward the port over SSH** and open `http://localhost:8080`: `ssh -L 8080:localhost:8080 user@server`.
 - **Serve Citraia over `https://`** through a reverse proxy.
 
-The flag works by telling the browser to treat that one plain-HTTP address as if it were secure, so use it only on your own network or one you trust, never for an address on the internet. Built-in HTTPS support may come later.
+The flag works by telling the browser to treat that one plain-HTTP address as if it were secure, so use it only on your own network or one you trust, never for an address on the internet. Choose **https** only on your own network: the certificate encrypts the traffic (so your password no longer travels in the clear) but cannot prove who the server is.
 
 ## Keeping it running in the background (Linux)
 
@@ -198,6 +200,8 @@ These work with `citraia-web` (the web app) and `citraia` (the terminal chat). F
 | `--port PORT` | web | the port to listen on (default `8080`; choose another if something else uses it) |
 | `--host ADDRESS` | web | the address to listen on (default `127.0.0.1`, this computer only; `0.0.0.0` shares it on your network) |
 | `--password` | web | require a password (better: the `CITRAIA_PASSWORD` environment variable) |
+| `--https` | web | serve over `https://` with a certificate Citraia makes for itself (needed for the microphone from other computers) |
+| `--https-name NAME` | web | an extra name or address to put in that certificate (repeat for more) |
 | `--no-browser` | web | do not open a browser tab on start-up |
 | `--base-url URL` | both | the Lemonade API address |
 | `--data-dir DIR` | both | where the data folder is |

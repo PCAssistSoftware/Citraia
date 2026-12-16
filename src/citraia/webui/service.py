@@ -63,6 +63,7 @@ class ServiceOptions:
     network: bool = True  # listen on the network (needs a password) or on this computer only
     data_dir: str | None = None
     base_url: str | None = None
+    https: bool = False  # serve over https:// with a certificate Citraia makes itself (the microphone needs it)
 
 
 def config_home() -> Path:
@@ -127,6 +128,8 @@ def build_unit(command: Sequence[str], options: ServiceOptions, env_file: Path, 
         NETWORK_HOST if options.network else LOCAL_HOST,
     ]
     arguments += ["--port", str(options.port)]
+    if options.https:
+        arguments += ["--https"]
     if options.data_dir:
         arguments += ["--data-dir", options.data_dir]
     if options.base_url:
@@ -365,9 +368,10 @@ def port_taken(port: int) -> bool:
 
 
 def describe_address(options: ServiceOptions) -> str:
+    scheme = "https" if options.https else "http"
     if not options.network:
-        return f"http://localhost:{options.port}"
-    return f"http://localhost:{options.port}  (from another device: http://{socket.gethostname()}:{options.port})"
+        return f"{scheme}://localhost:{options.port}"
+    return f"{scheme}://localhost:{options.port}  (from another device: {scheme}://{socket.gethostname()}:{options.port})"
 
 
 def uninstall(
@@ -425,6 +429,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     where.add_argument("--local-only", action="store_true", help="only this computer can use it")
     add.add_argument("--port", type=int, default=8080, help="port to listen on (default 8080)")
+    secure = add.add_mutually_exclusive_group()
+    secure.add_argument(
+        "--https",
+        action="store_true",
+        help="serve over https:// with a certificate Citraia makes for itself, so the microphone works from other computers",
+    )
+    secure.add_argument(
+        "--no-https", action="store_true", help="serve over plain http:// (do not ask)"
+    )
     add.add_argument("--data-dir", help="data folder (default: the usual one)")
     add.add_argument("--base-url", help="Lemonade API address, e.g. http://localhost:13305/v1/")
     actions.add_parser("uninstall", help="stop the service and remove it (your data is kept)")
@@ -456,9 +469,20 @@ def main(
                 network = interactive and yes(
                     ask_line, "Let other devices on your network (phone, laptop) use it?"
                 )
+            https = args.https or bool(
+                network
+                and interactive
+                and not args.no_https
+                and yes(
+                    ask_line,
+                    "Serve it over https:// so dictation works from other computers? Each browser shows a one-off"
+                    ' "not secure" warning, because Citraia makes the certificate itself.',
+                )
+            )
             options = ServiceOptions(
                 port=args.port,
                 network=bool(network),
+                https=https,
                 data_dir=args.data_dir,
                 base_url=args.base_url,
             )

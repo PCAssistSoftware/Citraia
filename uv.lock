@@ -532,11 +532,12 @@ wheels = [
 
 [[package]]
 name = "citraia"
-version = "0.3.52"
+version = "0.3.53"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
     { name = "apscheduler" },
+    { name = "cryptography" },
     { name = "httpx2" },
     { name = "mcp" },
     { name = "nicegui" },
@@ -575,6 +576,7 @@ requires-dist = [
     { name = "aiohttp", specifier = ">=3.9" },
     { name = "apscheduler", specifier = ">=3.10,<4" },
     { name = "bandit", extras = ["toml"], marker = "extra == 'dev'", specifier = ">=1.7" },
+    { name = "cryptography", specifier = ">=42" },
     { name = "httpx2", specifier = ">=2.13" },
     { name = "mcp", specifier = ">=2" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
