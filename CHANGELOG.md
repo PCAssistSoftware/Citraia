@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.52 - 16-12-2026
+
+### Added
+
+- **Find in this chat.** Press Ctrl+F (or click the magnifier in the header) to open a small find bar over the messages. It marks every match in the open chat, says how many there are ("3 of 12"), and steps through them with Enter and Shift+Enter or the arrow buttons; Esc closes it. Only the messages are searched, not the side lists, so it replaces the browser's own find on this page.
+
 ## 0.3.51 - 16-12-2026
 
 ### Added

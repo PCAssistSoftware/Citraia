@@ -280,6 +280,9 @@ class ChatPage:
                 self.health_text = ui.label().classes("gt-sm q-ml-xs")
             self._show_health(False)
 
+            ui.button(
+                icon="manage_search", on_click=lambda: ui.run_javascript("lrFind.toggle()")
+            ).props("flat dense round").tooltip("Find in this chat (Ctrl+F)").mark("find-in-chat")
             self.theme_button = ui.button(on_click=self._cycle_theme).props("flat dense round")
             self.theme_button.tooltip("Light / dark / follow the system").mark("theme")
             self._apply_theme_icon()

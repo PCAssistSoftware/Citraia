@@ -287,6 +287,27 @@ async def test_opening_a_search_result_scrolls_to_the_message_that_matched(
     assert {f"lr-m-{first.id}", f"lr-m-{match.id}", f"lr-m-{reply.id}"} <= classes
 
 
+async def test_the_find_button_opens_the_find_bar_and_the_page_has_its_script(
+    user: User, web: AppContext, monkeypatch: pytest.MonkeyPatch
+):
+    scripts: list[str] = []
+    original = ui.run_javascript
+
+    def record(code: str, **kw: Any) -> Any:
+        scripts.append(code)
+        return original(code, **kw)
+
+    monkeypatch.setattr(ui, "run_javascript", record)
+    await user.open("/")
+    user.find(marker="find-in-chat").click()
+
+    assert "lrFind.toggle()" in scripts
+    from citraia.webui.styles import SEARCH_JS
+
+    # the bar's script and the keyboard shortcut are part of every page
+    assert "window.lrFind" in SEARCH_JS and "e.key === 'f'" in SEARCH_JS
+
+
 async def test_opening_a_chat_without_a_search_does_not_jump(
     user: User, web: AppContext, monkeypatch: pytest.MonkeyPatch
 ):

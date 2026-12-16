@@ -84,7 +84,26 @@ body.body--dark {
 .lr-command:hover { background: rgba(127, 127, 127, 0.15); }
 .lr-mark { background: rgba(255, 193, 7, 0.35); color: inherit; border-radius: 2px; padding: 0 1px; }
 /* the words a search found, marked inside the message it scrolled to; the message itself glows for a moment */
-::highlight(lr-search) { background-color: rgba(255, 193, 7, 0.55); color: inherit; }
+::highlight(lr-search) { background-color: rgba(255, 193, 7, 0.7); color: #1b1f27; }
+/* Find in this chat: every match, and the one being looked at */
+::highlight(lr-find) { background-color: rgba(255, 193, 7, 0.7); color: #1b1f27; }
+::highlight(lr-find-current) { background-color: rgba(255, 128, 0, 0.9); color: #1b1f27; }
+.lr-find {
+    position: fixed; z-index: 2500; display: flex; align-items: center; gap: 2px;
+    padding: 4px 6px; border-radius: 8px;
+    background: var(--lr-bar-bg); color: var(--lr-bar-fg);
+    border: 1px solid rgba(127, 127, 127, 0.45); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.lr-find input {
+    width: 13rem; max-width: 45vw; border: 0; outline: 0; background: transparent; color: inherit;
+    font: inherit; padding: 4px 6px;
+}
+.lr-find-count { font-size: 0.8rem; opacity: 0.7; min-width: 4.5rem; text-align: right; padding-right: 4px; white-space: nowrap; }
+.lr-find button {
+    border: 0; background: transparent; color: inherit; cursor: pointer; border-radius: 50%;
+    width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+}
+.lr-find button:hover { background: rgba(127, 127, 127, 0.22); }
 .lr-found { animation: lr-found 2.5s ease-out; }
 @keyframes lr-found { 0% { background: rgba(255, 193, 7, 0.35); } 100% { background: transparent; } }
 /* The direct children of a dialog form's scrolling body keep their natural height (see edit_job). */
@@ -370,6 +389,124 @@ window.lrHighlight = function (root, words) {
     if (ranges.length) CSS.highlights.set('lr-search', new Highlight(...ranges));
 };
 // The message may not be on screen yet (the page draws it as the chat opens), so look a few times.
+// Find in this chat: a small bar over the messages that marks every match, steps through them and says how many there
+// are. Only the text of the messages is searched (not the side lists), and only text that is showing. The marks use the
+// browser's highlight feature, so nothing on the page is changed.
+window.lrFind = (function () {
+    let bar = null, input = null, count = null, timer = null, matches = [], index = -1;
+    function root() { return document.querySelector('.lr-column'); }
+    function build() {
+        if (bar) return;
+        bar = document.createElement('div');
+        bar.className = 'lr-find';
+        bar.setAttribute('role', 'search');
+        bar.hidden = true;
+        const icon = function (name) { return '<i class="q-icon material-icons">' + name + '</i>'; };
+        bar.innerHTML = '<input type="text" placeholder="Find in this chat" aria-label="Find in this chat">'
+            + '<span class="lr-find-count"></span>'
+            + '<button type="button" data-act="prev" title="Previous match (Shift+Enter)" aria-label="Previous match">' + icon('keyboard_arrow_up') + '</button>'
+            + '<button type="button" data-act="next" title="Next match (Enter)" aria-label="Next match">' + icon('keyboard_arrow_down') + '</button>'
+            + '<button type="button" data-act="close" title="Close (Esc)" aria-label="Close find">' + icon('close') + '</button>';
+        document.body.appendChild(bar);
+        input = bar.querySelector('input');
+        count = bar.querySelector('.lr-find-count');
+        input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { search(true); }, 150); });
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+            else if (e.key === 'Escape') { e.preventDefault(); close(); }
+        });
+        bar.addEventListener('click', function (e) {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b.dataset.act === 'close') close(); else step(b.dataset.act === 'next' ? 1 : -1);
+        });
+    }
+    function place() {
+        const r = root() ? root().getBoundingClientRect() : null;
+        const header = document.querySelector('.q-header');
+        bar.style.top = ((header ? header.getBoundingClientRect().bottom : 0) + 8) + 'px';
+        bar.style.right = Math.max(16, r ? window.innerWidth - r.right + 8 : 16) + 'px';
+    }
+    function clearMarks() {
+        if (!window.CSS || !CSS.highlights) return;
+        CSS.highlights.delete('lr-find');
+        CSS.highlights.delete('lr-find-current');
+    }
+    function collect(text) {
+        const found = [], base = root();
+        if (!base || !text) return found;
+        const needle = text.toLowerCase();
+        const walker = document.createTreeWalker(base, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node && found.length < 2000; node = walker.nextNode()) {
+            const parent = node.parentElement;
+            if (!parent || parent.closest('script,style') || parent.getClientRects().length === 0) continue;  // not showing
+            const hay = node.data.toLowerCase();
+            for (let at = hay.indexOf(needle); at !== -1 && found.length < 2000; at = hay.indexOf(needle, at + needle.length)) {
+                const range = new Range();
+                range.setStart(node, at);
+                range.setEnd(node, at + needle.length);
+                found.push(range);
+            }
+        }
+        return found;
+    }
+    function paint(scroll) {
+        clearMarks();
+        if (!matches.length) { count.textContent = input.value ? 'No matches' : ''; return; }
+        count.textContent = (index + 1) + ' of ' + matches.length + (matches.length >= 2000 ? '+' : '');
+        if (window.CSS && CSS.highlights && typeof Highlight !== 'undefined') {
+            CSS.highlights.set('lr-find', new Highlight(...matches));
+            CSS.highlights.set('lr-find-current', new Highlight(matches[index]));
+        }
+        if (scroll) {
+            const target = matches[index].startContainer.parentElement;
+            if (target) target.scrollIntoView({ block: 'center' });
+        }
+    }
+    function search(fromStart) {
+        matches = collect(input.value);
+        if (!matches.length) { index = -1; paint(false); return; }
+        if (fromStart || index < 0 || index >= matches.length) {
+            // the first match that is on screen or below it, so a long chat does not jump to its very start
+            const first = matches.findIndex(function (m) { return m.getBoundingClientRect().top >= 0; });
+            index = fromStart ? (first === -1 ? matches.length - 1 : first) : 0;
+        }
+        paint(true);
+    }
+    function step(direction) {
+        const previous = index;
+        matches = collect(input.value);   // the chat may have grown since the last look
+        if (!matches.length) { index = -1; paint(false); return; }
+        index = previous < 0 ? 0 : (previous + direction + matches.length) % matches.length;
+        paint(true);
+    }
+    function open() {
+        build();
+        place();
+        bar.hidden = false;
+        const selected = window.getSelection ? String(window.getSelection()).trim() : '';
+        if (selected && selected.length < 80 && selected.indexOf('\n') === -1) input.value = selected;
+        input.focus();
+        input.select();
+        if (input.value) search(true);
+    }
+    function close() {
+        if (!bar) return;
+        bar.hidden = true;
+        clearMarks();
+        matches = []; index = -1;
+    }
+    function toggle() { if (bar && !bar.hidden) close(); else open(); }
+    window.addEventListener('resize', function () { if (bar && !bar.hidden) place(); });
+    return { open: open, close: close, toggle: toggle };
+})();
+// Ctrl+F (or Command+F) opens it instead of the browser's own find, which would also search the side lists.
+document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'f' || e.key === 'F') && document.querySelector('.lr-column')) {
+        e.preventDefault();
+        window.lrFind.open();
+    }
+}, true);
 window.lrJumpTo = function (id, words, tries) {
     tries = tries || 0;
     const element = document.querySelector('.lr-m-' + id);
