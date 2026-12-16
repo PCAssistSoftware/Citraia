@@ -145,6 +145,9 @@ def speakable(line: str) -> str:
     )
     line = re.sub(r"~(?=\d)", "about ", line)
     line = re.sub(r"\band/or\b", "and or", line, flags=re.IGNORECASE)
+    line = re.sub(
+        r"\bCitraia\b", "Sitray-uh", line, flags=re.IGNORECASE
+    )  # how the app's name is said
     line = re.sub(r"#(?=\d)", "number ", line)
     line = re.sub(r"\b24/7\b", "24 7", line)
     line = re.sub(r"(?<=[A-Za-z0-9])_(?=[A-Za-z0-9])", " ", line)  # read_aloud: two words

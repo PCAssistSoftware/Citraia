@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.49 - 16-12-2026
+
+### Fixed
+
+- **The voice now says the app's name properly.** Reading aloud said "Citraia" as "sit-ree-ah"; it is now said "sit-ray-uh", in answers and in Try this voice.
+
 ## 0.3.48 - 16-12-2026
 
 ### Added

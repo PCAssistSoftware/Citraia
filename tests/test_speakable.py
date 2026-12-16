@@ -94,6 +94,12 @@ def test_symbols_are_said_as_words(written: str, said: str):
     assert speakable(written) == said
 
 
+def test_the_apps_name_is_respelled_so_the_voice_says_it_right():
+    assert speakable("Hello, I am Citraia.") == "Hello, I am Sitray-uh."
+    assert speakable("Citraia's memory and CITRAIA") == "Sitray-uh's memory and Sitray-uh"
+    assert speakable("Citraiana") == "Citraiana"  # only the whole word
+
+
 def test_the_rewriting_is_part_of_cleaning_a_reply():
     assert (
         clean_for_speech("**Due** 16/12/2026 - see pp. 3-5.")
