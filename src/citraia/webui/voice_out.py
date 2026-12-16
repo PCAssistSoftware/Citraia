@@ -31,6 +31,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from citraia.modules.speech import (
+    MAX_PAUSE,
     MAX_PITCH,
     MAX_SPEAK_CHARS,
     MAX_SPEED,
@@ -39,12 +40,18 @@ from citraia.modules.speech import (
     SpeechError,
 )
 from citraia.webui.dictation import speech_module
+from citraia.webui.speakable import speakable
 
 log = logging.getLogger(__name__)
 
 ROUTE = "/api/speak"
 RATE_HEADER = "X-Voice-Rate"  # how much faster than recorded the browser plays a piece (the pitch)
-SAMPLE_TEXT = "Hello, I am Citraia. This is how I sound."
+GAP_HEADER = "X-Voice-Gap"  # seconds of silence the browser leaves after the piece
+# Two lines, so the pause between paragraphs can be heard too.
+SAMPLE_TEXT = "Hello, I am Citraia. This is how I sound.\nThis is a second line, so you can hear the pause after a paragraph."
+# A piece that ends a paragraph, list item or heading carries this mark at its end (the speaker ignores it; the
+# route turns it into a longer pause).
+PARAGRAPH_END = "\n"
 # A piece is not sent to the speaker until it has this many characters (a whole reply of one-word sentences would
 # otherwise be a hundred requests), except the first, which is spoken as soon as it makes a sentence so the voice starts
 # quickly.
@@ -86,7 +93,7 @@ def clean_for_speech(text: str) -> str:
         line = re.sub(r"~~(.+?)~~", r"\1", line)  # strike-through
         line = line.replace("`", "")  # inline code: say the words
         line = _EMOJI.sub("", line)
-        line = re.sub(r"\s+", " ", line).strip(" *_#>")
+        line = speakable(re.sub(r"\s+", " ", line).strip(" *_#>"))
         if not re.search(r"\w", line):
             continue
         if line[-1] not in ".!?…:;,":
@@ -95,9 +102,12 @@ def clean_for_speech(text: str) -> str:
     return "\n".join(lines)
 
 
-def _sentences(clean: str) -> list[str]:
-    """The sentences of already-clean text, keeping 'e.g.' and 'Dr.' with what follows."""
-    found: list[str] = []
+def _sentences(clean: str) -> list[tuple[str, bool]]:
+    """The sentences of already-clean text, each with whether it ends its line (a paragraph, item or heading).
+
+    'Dr.' and the like stay with what follows.
+    """
+    found: list[tuple[str, bool]] = []
     for line in clean.splitlines():
         in_line: list[str] = []
         for piece in _SENTENCE_END.split(line):
@@ -108,7 +118,7 @@ def _sentences(clean: str) -> list[str]:
                 in_line[-1] += " " + piece  # "e.g." or "Dr." does not end a sentence
             else:
                 in_line.append(piece)
-        found.extend(in_line)
+        found.extend((s, i == len(in_line) - 1) for i, s in enumerate(in_line))
     return found
 
 
@@ -139,7 +149,9 @@ class SpeechStream:
 
     def __init__(self) -> None:
         self._buffer = ""  # raw Markdown not yet released
-        self._waiting: list[str] = []  # clean sentences waiting to make a piece long enough
+        self._waiting: list[
+            tuple[str, bool]
+        ] = []  # clean sentences (and whether each ends a line) waiting for a piece
         self._first = True
 
     def feed(self, text: str) -> list[str]:
@@ -147,7 +159,11 @@ class SpeechStream:
         cut = self._safe_cut()
         if cut:
             head, self._buffer = self._buffer[:cut], self._buffer[cut:]
-            self._waiting.extend(_sentences(clean_for_speech(head)))
+            sentences = _sentences(clean_for_speech(head))
+            if sentences and not head.endswith("\n"):
+                # The cut came after a sentence with more of the same line still to arrive.
+                sentences[-1] = (sentences[-1][0], False)
+            self._waiting.extend(sentences)
         return self._release(final=False)
 
     def finish(self) -> list[str]:
@@ -161,16 +177,23 @@ class SpeechStream:
             wanted = FIRST_MIN_CHARS if self._first else MIN_CHARS
             taken: list[str] = []
             size = 0
-            for sentence in self._waiting:
+            line_end = False
+            for sentence, line_end in self._waiting:
                 taken.append(sentence)
                 size += len(sentence) + 1
-                if size >= wanted:
+                # A short paragraph or list item is a piece of its own: the pause after it is heard.
+                if size >= wanted or (line_end and size >= wanted // 2):
                     break
-            if size < wanted and not final:
+            if size < wanted and not (line_end and size >= wanted // 2) and not final:
                 break
             del self._waiting[: len(taken)]
-            pieces.extend(_cut_long(" ".join(taken)))
+            cut = _cut_long(" ".join(taken))
+            if line_end:
+                cut[-1] += PARAGRAPH_END
+            pieces.extend(cut)
             self._first = False
+        if final and pieces:
+            pieces[-1] = pieces[-1].removesuffix(PARAGRAPH_END)  # nothing follows the last one
         return pieces
 
     def _safe_cut(self) -> int:
@@ -198,12 +221,13 @@ def pieces_for(text: str) -> list[str]:
     return [*stream.feed(text), *stream.finish()]
 
 
-VOICE_JS = r"""
+VOICE_JS = (
+    r"""
 <script>
 window.lrVoice = (function () {
     const ROUTE = '__ROUTE__';
     const LOOKAHEAD = 3;  // pieces fetched ahead of the one playing
-    let ctx = null, analyser = null, run = null, meter = null, level = 0;
+    let ctx = null, analyser = null, run = null, meter = null, level = 0, paused = false;
 
     function context() {
         if (!ctx) {
@@ -216,7 +240,7 @@ window.lrVoice = (function () {
         return ctx;
     }
     // Browsers only let a page make sound after the person has used it, so the first click or key press readies the sound.
-    function unlock() { try { const c = context(); if (c.state === 'suspended') c.resume(); } catch (e) {} }
+    function unlock() { if (paused) return; try { const c = context(); if (c.state === 'suspended') c.resume(); } catch (e) {} }
     document.addEventListener('pointerdown', unlock, true);
     document.addEventListener('keydown', unlock, true);
 
@@ -233,7 +257,7 @@ window.lrVoice = (function () {
             analyser.getFloatTimeDomainData(samples);
             let sum = 0;
             for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
-            const loud = Math.min(1, Math.sqrt(sum / samples.length) * 5);
+            const loud = ctx.state === 'running' ? Math.min(1, Math.sqrt(sum / samples.length) * 5) : 0;  // paused: a still mouth
             level = loud > level ? loud : level * 0.6 + loud * 0.4;  // open quickly, close a little slower
             avatarLevel(level);
         }, 33);
@@ -255,7 +279,8 @@ window.lrVoice = (function () {
                 throw new Error(data.error || ('HTTP ' + response.status));
             }
             const rate = Math.max(0.25, Math.min(4, parseFloat(response.headers.get('__RATE__')) || 1));
-            return { buffer: await context().decodeAudioData(await response.arrayBuffer()), rate: rate };
+            const gap = Math.max(0, Math.min(5, parseFloat(response.headers.get('__GAP__')) || 0));
+            return { buffer: await context().decodeAudioData(await response.arrayBuffer()), rate: rate, gap: gap };
         });
     }
     // Starts the requests for the pieces about to be played (not all of a long text at once).
@@ -267,6 +292,7 @@ window.lrVoice = (function () {
     function finishRun(r) {
         if (r.over) return;
         r.over = true;
+        if (paused) { paused = false; try { ctx.resume(); } catch (e) {} }
         if (run === r) { run = null; stopMeter(); }
         emit('end', r.id);
         if (r.done) r.done(r.message);
@@ -295,8 +321,8 @@ window.lrVoice = (function () {
                 }
                 if (r.dead) return;
                 const c = context();
-                if (c.state === 'suspended') { try { await c.resume(); } catch (e) {} }
-                if (c.state === 'suspended') { fail(r, 'The browser is not allowing sound yet. Click anywhere on the page and try again.'); return; }
+                if (c.state === 'suspended' && !paused) { try { await c.resume(); } catch (e) {} }
+                if (c.state === 'suspended' && !paused) { fail(r, 'The browser is not allowing sound yet. Click anywhere on the page and try again.'); return; }
                 const buffer = got.buffer;
                 const source = c.createBufferSource();
                 source.buffer = buffer;
@@ -304,7 +330,7 @@ window.lrVoice = (function () {
                 source.connect(analyser);
                 const at = Math.max(c.currentTime + 0.03, r.playAt);
                 source.start(at);
-                r.playAt = at + buffer.duration / got.rate;
+                r.playAt = at + buffer.duration / got.rate + got.gap;
                 r.sources.push(source);
                 r.playing++;
                 source.onended = function () { r.playing--; maybeEnd(r); };
@@ -346,17 +372,33 @@ window.lrVoice = (function () {
             r.closed = true;
             wake(r);
         },
-        // Says one short text with the given options; the promise gives '' when it was heard, else what went wrong.
+        // Hold the sound where it is (and the avatar's mouth still), or carry on from there.
+        pause: function () {
+            if (!run || !ctx || paused) return;
+            paused = true;
+            ctx.suspend();
+            emit('pause', run.id);
+        },
+        resume: function () {
+            if (!paused) return;
+            paused = false;
+            ctx.resume();
+            if (run) emit('resume', run.id);
+        },
+        // Says a short text (each line a paragraph) with the given options; the promise gives '' when it was heard,
+        // else what went wrong.
         sample: function (text, opts) {
             return new Promise(function (resolve) {
                 const id = 'sample-' + Date.now();
                 self.start(id, opts);
                 run.done = resolve;
-                self.add(id, text);
+                const lines = String(text).split('\n').filter(function (l) { return l.trim(); });
+                lines.forEach(function (l, i) { self.add(id, i < lines.length - 1 ? l + '\n' : l); });
                 self.close(id);
             });
         },
         stop: function () {
+            if (paused) { paused = false; try { ctx.resume(); } catch (e) {} }
             const r = run;
             if (!r) return;
             r.dead = true;
@@ -369,7 +411,10 @@ window.lrVoice = (function () {
     return self;
 })();
 </script>
-""".replace("__ROUTE__", ROUTE).replace("__RATE__", RATE_HEADER)
+""".replace("__ROUTE__", ROUTE)
+    .replace("__RATE__", RATE_HEADER)
+    .replace("__GAP__", GAP_HEADER)
+)
 
 RunJs = Callable[[str], Any]
 
@@ -393,6 +438,7 @@ class ReadAloud:
         self._notify = notify or ui.notify
         self.id: str | None = None  # the reading that is on now (from ``begin`` until its ``end``)
         self.playing = False  # sound is coming out
+        self.paused = False  # the reading is held (the sound waits where it is)
         ui.on("lr_voice", self._event)  # sent by the player (VOICE_JS)
 
     @property
@@ -403,6 +449,7 @@ class ReadAloud:
         """Start a new reading; one that is going stops."""
         self.id = voice_id
         self.playing = False
+        self.paused = False
         self._run_js(f"lrVoice.start({json.dumps(voice_id)})")
 
     def add(self, text: str) -> None:
@@ -417,6 +464,11 @@ class ReadAloud:
     def stop(self) -> None:
         if self.id is not None:
             self._run_js("lrVoice.stop()")
+
+    def toggle_pause(self) -> None:
+        """Hold the reading where it is, or carry on (the player says when it has done so)."""
+        if self.id is not None:
+            self._run_js("lrVoice.resume()" if self.paused else "lrVoice.pause()")
 
     def _event(self, event: Any) -> None:
         args = event.args if isinstance(event.args, dict) else {}
@@ -434,9 +486,14 @@ class ReadAloud:
                 timeout=15000,
             )
             return  # the player sends ``end`` right after
+        elif kind == "pause":
+            self.paused = True
+        elif kind == "resume":
+            self.paused = False
         elif kind == "end":
             self.id = None
             self.playing = False
+            self.paused = False
         else:
             return
         self._on_change(kind, voice_id)
@@ -448,7 +505,12 @@ def _overrides(body: dict[str, Any]) -> dict[str, Any]:
     for key in ("voice", "model"):
         if body.get(key):
             found[key] = str(body[key])[:100]
-    for key, low, high in (("speed", MIN_SPEED, MAX_SPEED), ("pitch", MIN_PITCH, MAX_PITCH)):
+    for key, low, high in (
+        ("speed", MIN_SPEED, MAX_SPEED),
+        ("pitch", MIN_PITCH, MAX_PITCH),
+        ("pause", 0.0, MAX_PAUSE),
+        ("paragraph_pause", 0.0, MAX_PAUSE),
+    ):
         if body.get(key) not in (None, ""):
             found[key] = max(low, min(high, float(body[key])))
     return found
@@ -473,6 +535,7 @@ def serve_speak() -> None:
             body = await request.json()
             text = str(body.get("text", "")) if isinstance(body, dict) else ""
             overrides = _overrides(body if isinstance(body, dict) else {})
+            gaps = {k: overrides.pop(k) for k in ("pause", "paragraph_pause") if k in overrides}
         except (ValueError, TypeError):
             return JSONResponse({"error": "That was not a request to speak."}, status_code=400)
         if len(text) > MAX_SPEAK_CHARS:
@@ -487,7 +550,12 @@ def serve_speak() -> None:
             log.exception("Reading aloud failed")
             return JSONResponse({"error": "Reading aloud failed (see the log)."}, status_code=500)
         rate = speech.rate_for(overrides.get("pitch"))
-        return Response(audio, media_type="audio/mpeg", headers={RATE_HEADER: f"{rate:.4f}"})
+        gap = speech.gap_for(text.endswith(PARAGRAPH_END), **gaps)
+        return Response(
+            audio,
+            media_type="audio/mpeg",
+            headers={RATE_HEADER: f"{rate:.4f}", GAP_HEADER: f"{gap:.3f}"},
+        )
 
 
 def reading_enabled() -> bool:

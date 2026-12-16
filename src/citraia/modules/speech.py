@@ -71,28 +71,44 @@ NO_MODEL = (
 )
 
 
-# The voices Lemonade's Kokoro model speaks with (the first letter is the accent, the second the voice: a = American,
-# b = British, f = female, m = male). Others exist; these were tried on a real server.
+# The American and British English voices of Lemonade's Kokoro model (the first letter is the accent, the second the
+# voice: a = American, b = British, f = female, m = male). Heart is the default, with Bella a close second. All of
+# these were tried on a real server. Kokoro has more voices in other languages; they read English with an accent.
 VOICES: dict[str, str] = {
-    "bf_emma": "Emma (British, woman)",
-    "bf_isabella": "Isabella (British, woman)",
-    "bf_alice": "Alice (British, woman)",
-    "bm_george": "George (British, man)",
-    "bm_lewis": "Lewis (British, man)",
-    "bm_daniel": "Daniel (British, man)",
     "af_heart": "Heart (American, woman)",
     "af_bella": "Bella (American, woman)",
     "af_nicole": "Nicole (American, woman)",
     "af_sarah": "Sarah (American, woman)",
     "af_sky": "Sky (American, woman)",
+    "af_alloy": "Alloy (American, woman)",
+    "af_aoede": "Aoede (American, woman)",
+    "af_jessica": "Jessica (American, woman)",
+    "af_kore": "Kore (American, woman)",
+    "af_nova": "Nova (American, woman)",
+    "af_river": "River (American, woman)",
     "am_adam": "Adam (American, man)",
     "am_michael": "Michael (American, man)",
+    "am_echo": "Echo (American, man)",
+    "am_eric": "Eric (American, man)",
+    "am_fenrir": "Fenrir (American, man)",
+    "am_liam": "Liam (American, man)",
+    "am_onyx": "Onyx (American, man)",
+    "am_puck": "Puck (American, man)",
+    "bf_emma": "Emma (British, woman)",
+    "bf_isabella": "Isabella (British, woman)",
+    "bf_alice": "Alice (British, woman)",
+    "bf_lily": "Lily (British, woman)",
+    "bm_george": "George (British, man)",
+    "bm_lewis": "Lewis (British, man)",
+    "bm_daniel": "Daniel (British, man)",
+    "bm_fable": "Fable (British, man)",
 }
 
 # Longest text sent to the speaker in one go; a reply is spoken a sentence or two at a time, far below this.
 MAX_SPEAK_CHARS = 2000
 MIN_SPEED, MAX_SPEED = 0.5, 2.0  # what the voice model accepts
 MIN_PITCH, MAX_PITCH = -6.0, 12.0  # semitones
+MAX_PAUSE = 3.0  # seconds
 
 NO_VOICE_MODEL = "Lemonade has no text-to-speech model downloaded. Download kokoro-v1 in Lemonade, then try again."
 
@@ -156,6 +172,15 @@ class SpeechModule(Module):
         if found is None:
             raise SpeechError(NO_VOICE_MODEL)
         return found
+
+    def gap_for(
+        self, paragraph: bool, *, pause: float | None = None, paragraph_pause: float | None = None
+    ) -> float:
+        """Seconds of silence to leave after a piece of speech: more after a paragraph, list item or heading."""
+        config = self.settings.modules.speech
+        between = config.pause if pause is None else pause
+        after_paragraph = config.paragraph_pause if paragraph_pause is None else paragraph_pause
+        return max(0.0, min(MAX_PAUSE, max(between, after_paragraph) if paragraph else between))
 
     def rate_for(self, pitch: float | None = None) -> float:
         """The playback rate that gives the pitch (the one in Settings when none is given)."""

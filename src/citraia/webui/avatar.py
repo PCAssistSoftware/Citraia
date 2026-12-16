@@ -66,6 +66,7 @@ SLEEP_AFTER_SECONDS = 300  # nothing happening for this long: the avatar goes to
 # drops (a tab in the background, a connection that wobbled) would otherwise leave the picture wrong until the next change.
 REMIND_SECONDS = 15
 LISTEN_SECONDS = 4.0  # after the last key press, back to idle
+DICTATION_TAIL_SECONDS = 1.0  # after the microphone goes off, the avatar listens a moment longer
 MOOD_SECONDS = 6.0  # how long a happy or annoyed look lasts
 TALK_AFTER_SECONDS = 2.5  # the mouth keeps going this long after the reply has arrived, then stops
 # A reply that is read aloud ends when the voice does. If the page never says so (a browser that dropped the message),
@@ -141,6 +142,8 @@ class AvatarBrain:
         self.voiced = False
         self.audio_playing = False
         self._voice_deadline = 0.0
+        # Dictation: while the microphone is on, the avatar listens, and the page sends how loud the room is.
+        self.dictating = False
 
     # --- what happened ---------------------------------------------------------------------------------------
 
@@ -151,6 +154,31 @@ class AvatarBrain:
             return
         self._listening_until = self._clock() + LISTEN_SECONDS
         self._set_state("listening")
+
+    def dictation_started(self) -> None:
+        """The microphone was switched on: the avatar listens for as long as it stays on."""
+        self.dictating = True
+        self.typing()
+
+    def dictation_ended(self) -> None:
+        """The microphone was switched off: listening ends a moment later, as it does after typing."""
+        self.dictating = False
+        self._touch()
+        self._listening_until = self._clock() + DICTATION_TAIL_SECONDS
+
+    @property
+    def levels_wanted(self) -> bool:
+        """Whether the microphone's loudness should move the avatar: only while it listens, not while it works
+        or speaks (it would fight the mouth)."""
+        return (
+            self.dictating
+            and self.model_ready
+            and not self.busy
+            and not self.job_active
+            and not self.voiced
+            and not self.audio_playing
+            and self.state == "listening"
+        )
 
     def turn_started(self) -> None:
         """A message was sent: think until the first words arrive."""
@@ -269,7 +297,16 @@ class AvatarBrain:
             self._stop_talk_at = 0.0
             self._send({"type": "textStop"})
             self._set_state("idle")
-        if self.state == "listening" and now >= self._listening_until:
+        if self.dictating:
+            # Still dictating (live dictation carries on while a reply is written): back to listening when free.
+            self._listening_until = now + LISTEN_SECONDS
+            if (
+                self.state == "idle"
+                and self.model_ready
+                and not (self.busy or self.job_active or self.voiced or self.audio_playing)
+            ):
+                self._set_state("listening")
+        elif self.state == "listening" and now >= self._listening_until:
             self._set_state("idle")
         if self.mood != "neutral" and now >= self._mood_until:
             self._set_mood("neutral")
@@ -336,6 +373,7 @@ class Avatar:
         self.brain = AvatarBrain(self._post, idle=APP_IDLE)
         self.root: ui.element | None = None
         self._frame: ui.element | None = None
+        self._levels_on = False  # whether the page has been told to send the microphone's loudness
 
     def build(self) -> None:
         """Create the avatar in the current container (one of the panels)."""
@@ -344,7 +382,7 @@ class Avatar:
                 f'src="{avatar_url(self.cat, self.style)}" title="Assistant status"'
             )
         self.root.set_visibility(self.enabled)
-        ui.timer(0.2, self.brain.tick)
+        ui.timer(0.2, self._tick)
         # The page needs a moment to load before it can take messages: then tell it where things stand.
         ui.timer(2.0, self.brain.resend, once=True)
         ui.timer(REMIND_SECONDS, self.brain.resend)
@@ -373,6 +411,15 @@ class Avatar:
             ui.timer(2.0, self.brain.resend, once=True)
         elif enabled and not was_enabled:
             self.brain.resend()  # messages are not sent while hidden: catch the page up
+
+    def _tick(self) -> None:
+        self.brain.tick()
+        wanted = self.enabled and self.brain.levels_wanted
+        if wanted != self._levels_on and self._frame is not None and not self._frame.is_deleted:
+            self._levels_on = wanted
+            self._frame.client.run_javascript(
+                f"window.lrMic && lrMic.avatarLevels({json.dumps(wanted)})"
+            )
 
     def _post(self, message: dict[str, Any]) -> None:
         if not self.enabled or self._frame is None or self._frame.is_deleted:

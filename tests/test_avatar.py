@@ -20,6 +20,7 @@ from citraia.webui.avatar import (
     IdleSince,
 )
 from citraia.webui.context import AppContext
+from tests.conftest import must
 from tests.test_settings_sections import box, open_section, save, saved_settings
 
 
@@ -315,3 +316,85 @@ def test_typing_during_a_job_listens_and_then_goes_back_to_thinking():
     cat.tick()
 
     assert cat.state == "thinking"
+
+
+# --- listening while the microphone is on ------------------------------------------------------------------------------
+
+
+def test_the_avatar_listens_for_as_long_as_the_microphone_is_on():
+    cat, sent, clock = brain()
+    cat.dictation_started()
+    assert cat.state == "listening" and cat.levels_wanted
+    clock.now += LISTEN_SECONDS * 5  # far longer than the pause after a key press
+    cat.tick()
+    assert cat.state == "listening"
+
+    cat.dictation_ended()
+    assert not cat.levels_wanted
+    cat.tick()
+    assert cat.state == "listening"  # a moment longer
+    clock.now += 1.1
+    cat.tick()
+    assert states(sent) == ["listening", "idle"]
+
+
+def test_the_microphones_loudness_is_not_wanted_while_it_thinks_or_speaks():
+    cat, _, clock = brain()
+    cat.dictation_started()
+    cat.turn_started()  # live dictation can go on while the reply is written
+    assert cat.state == "thinking" and not cat.levels_wanted
+    cat.voiced = True
+    cat.voice_started()
+    assert cat.state == "speaking" and not cat.levels_wanted
+    cat.voice_ended()
+    cat.turn_finished(ok=True)
+    clock.now += 3.0  # the mouth stops a moment after the reply
+    cat.tick()
+    assert cat.state == "listening" and cat.levels_wanted  # still dictating: back to listening
+
+
+def test_dictating_does_not_wake_an_avatar_with_no_model():
+    cat, _, _ = brain()
+    cat.set_model_ready(False)
+    cat.dictation_started()
+    assert cat.state == "sleep" and not cat.levels_wanted
+
+
+async def test_the_page_tells_the_recorder_when_to_send_the_loudness(user: User):
+    from nicegui import ui
+
+    from citraia.webui.avatar import Avatar
+
+    holder: dict[str, Avatar] = {}
+    codes: list[str] = []
+
+    @ui.page("/levels-test")
+    def page() -> None:
+        avatar = Avatar(True, "citron")
+        avatar.build()
+        holder["a"] = avatar
+
+    await user.open("/levels-test")
+    avatar = holder["a"]
+    frame = must(avatar._frame)
+    original = frame.client.run_javascript
+
+    def record(code: str, **kw: Any) -> Any:
+        codes.append(code)
+        return original(code, **kw)
+
+    frame.client.run_javascript = record  # type: ignore[method-assign, assignment]
+    avatar.brain.dictation_started()
+    avatar._tick()
+    avatar._tick()  # said once, not every tick
+    assert [c for c in codes if "avatarLevels" in c] == ["window.lrMic && lrMic.avatarLevels(true)"]
+    avatar.brain.turn_started()  # the reply is being worked on: the loudness is no longer wanted
+    avatar._tick()
+    assert codes[-1] == "window.lrMic && lrMic.avatarLevels(false)"
+
+
+def test_the_recorder_script_can_send_the_loudness_to_the_avatar():
+    from citraia.webui.dictation import MIC_JS
+
+    assert "avatarLevels" in MIC_JS and "createAnalyser" in MIC_JS
+    assert MIC_JS.count("startMeter();") == 2  # both the plain and the live recorder

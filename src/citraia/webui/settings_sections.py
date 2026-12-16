@@ -674,6 +674,32 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
         .classes("w-full")
         .mark("speech-pitch")
     )
+    pause = (
+        ui.number(
+            "Pause between sentences (seconds)",
+            value=config_.pause,
+            min=0,
+            max=3,
+            step=0.1,
+            precision=1,
+        )
+        .props("outlined dense")
+        .classes("w-full")
+        .mark("speech-pause")
+    )
+    paragraph_pause = (
+        ui.number(
+            "Pause after a paragraph, list item or heading (seconds)",
+            value=config_.paragraph_pause,
+            min=0,
+            max=3,
+            step=0.1,
+            precision=1,
+        )
+        .props("outlined dense")
+        .classes("w-full")
+        .mark("speech-paragraph-pause")
+    )
 
     async def try_voice() -> None:
         # The values in the form, before they are saved.
@@ -682,6 +708,8 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
             "model": voice_model.value or "",
             "speed": speed.value or 1.0,
             "pitch": pitch.value or 0.0,
+            "pause": pause.value or 0.0,
+            "paragraph_pause": paragraph_pause.value or 0.0,
         }
         try_button.props(add="loading")
         try:
@@ -723,6 +751,8 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
         if speed.value:
             config_.speed = max(0.5, min(2.0, float(speed.value)))
         config_.pitch = max(-6.0, min(12.0, float(pitch.value or 0.0)))
+        config_.pause = max(0.0, min(3.0, float(pause.value or 0.0)))
+        config_.paragraph_pause = max(0.0, min(3.0, float(paragraph_pause.value or 0.0)))
         return None
 
     return apply

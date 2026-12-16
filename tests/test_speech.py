@@ -433,3 +433,25 @@ async def test_the_speech_settings_are_saved(user: User, speech_web):
     assert context.settings.modules.speech.language == "en"
     saved = json.loads(must(context.settings_file).read_text(encoding="utf-8"))
     assert saved["modules"]["speech"]["language"] == "en"
+
+
+async def test_the_page_hears_when_the_microphone_goes_on_and_off(user: User):
+    heard: list[bool] = []
+    script = Script({"ok": True}, {"text": "hello"})
+    holder: dict[str, DictationButton] = {}
+
+    from nicegui import ui
+
+    @ui.page("/mic-callback-test")
+    def page() -> None:
+        holder["b"] = DictationButton(
+            lambda text: None, run_js=script, notify=Notices(), on_recording=heard.append
+        )
+
+    await user.open("/mic-callback-test")
+    button = holder["b"]
+    await button.clicked()
+    await button.clicked()
+    assert heard == [True, False]
+    button.cancel()  # nothing is recording: no extra call
+    assert heard == [True, False]

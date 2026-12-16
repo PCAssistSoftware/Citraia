@@ -440,6 +440,7 @@ class ChatPage:
                     get_text=lambda: self.input.value or "",
                     set_text=self._set_dictation,
                     live=lambda: self.context.settings.modules.speech.live,
+                    on_recording=self._mic_changed,
                 )
                 self.mic.set_visible(self._speech_on())
                 self.voice = ReadAloud(self._voice_changed)
@@ -927,7 +928,9 @@ class ChatPage:
     def _new_bubble(self, **options: Any) -> AssistantBubble:
         """An assistant bubble, with a speaker button when the Speech module is on."""
         bubble = AssistantBubble(
-            on_read=self._read_bubble if reading_enabled() else None, **options
+            on_read=self._read_bubble if reading_enabled() else None,
+            on_pause=self._pause_bubble if reading_enabled() else None,
+            **options,
         )
         self._bubbles[bubble.voice_id] = bubble
         return bubble
@@ -946,6 +949,18 @@ class ChatPage:
             self.voice.add(piece)
         self.voice.close()
 
+    def _mic_changed(self, recording: bool) -> None:
+        """The microphone went on or off: the avatar listens while it is on."""
+        if recording:
+            self.avatar.brain.dictation_started()
+        else:
+            self.avatar.brain.dictation_ended()
+
+    def _pause_bubble(self, bubble: AssistantBubble) -> None:
+        """The pause button on an answer being read: hold the voice where it is, or carry on."""
+        if self.voice.id == bubble.voice_id:
+            self.voice.toggle_pause()
+
     def _voice_changed(self, kind: str, voice_id: str) -> None:
         """The player started or finished a reading: the avatar and the speaker button follow."""
         if kind == "start":
@@ -953,7 +968,10 @@ class ChatPage:
         elif kind == "end":
             self.avatar.brain.voice_ended()
         if bubble := self._bubbles.get(voice_id):
-            bubble.set_reading(kind == "start")
+            if kind in ("start", "resume", "pause"):
+                bubble.set_reading(True, paused=kind == "pause")
+            else:
+                bubble.set_reading(False)
 
     def _dictated(self, text: str) -> None:
         """Words from the microphone go into the message box, after anything already typed, ready to edit."""

@@ -250,9 +250,11 @@ class AssistantBubble:
         thinking_open: bool = False,
         created_at: datetime | None = None,
         on_read: Callable[[AssistantBubble], None] | None = None,
+        on_pause: Callable[[AssistantBubble], None] | None = None,
     ) -> None:
         self.voice_id = uuid.uuid4().hex[:10]  # names this answer to the page's reader
         self._on_read = on_read
+        self._on_pause = on_pause
         self._reasoning = ""
         self._text = ""
         self._thinking_started: float | None = None
@@ -327,6 +329,14 @@ class AssistantBubble:
                     with self._read_button:
                         self._read_tip = ui.tooltip("Read the answer aloud")
                     self._read_button.set_visibility(on_read is not None)
+                    self._pause_button = (
+                        ui.button(icon="pause", on_click=self._pause)
+                        .props("flat dense round size=sm")
+                        .mark("pause-aloud")
+                    )
+                    with self._pause_button:
+                        self._pause_tip = ui.tooltip("Pause reading")
+                    self._pause_button.set_visibility(False)
                 self._footer.set_visibility(False)
 
     # --- streaming ---------------------------------------------------------------------------------------
@@ -578,14 +588,22 @@ class AssistantBubble:
         """All the text of the answer (what Copy copies and what is read aloud)."""
         return self._text
 
-    def set_reading(self, reading: bool) -> None:
-        """Show whether this answer is being read aloud (the speaker button becomes a stop button)."""
+    def set_reading(self, reading: bool, paused: bool = False) -> None:
+        """Show whether this answer is being read aloud: the speaker button becomes a stop button, and a pause
+        button (a play button while it is held) appears beside it."""
         self._read_button.props(f"icon={'stop' if reading else 'volume_up'}")
         self._read_tip.set_text("Stop reading" if reading else "Read the answer aloud")
+        self._pause_button.set_visibility(reading and self._on_pause is not None)
+        self._pause_button.props(f"icon={'play_arrow' if paused else 'pause'}")
+        self._pause_tip.set_text("Carry on reading" if paused else "Pause reading")
 
     def _read(self) -> None:
         if self._on_read is not None:
             self._on_read(self)
+
+    def _pause(self) -> None:
+        if self._on_pause is not None:
+            self._on_pause(self)
 
     async def _copy(self) -> None:
         ui.clipboard.write(self._text)

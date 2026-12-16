@@ -2,6 +2,19 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.48 - 16-12-2026
+
+### Added
+
+- **The avatar listens while you dictate.** While the microphone is on, the avatar listens for as long as you speak, and its look follows how loud you are (it perks up as you talk and settles in the pauses). It does not use the loudness while the avatar is thinking or speaking, so the mouth is never confused. A moment after the microphone goes off it goes back to idle.
+- **Pause and resume reading.** While an answer is being read aloud, a pause button appears beside the stop button. It holds the voice where it is (the avatar's mouth goes still) and the same button, now a play button, carries on.
+- **Pauses in the voice.** Settings > Speech has two new boxes: a pause between sentences (none by default) and a longer pause after a paragraph, list item or heading (0.3 seconds by default). Try this voice now says two lines so you can hear the pause after the first.
+- **More voices.** All the American and British English voices Kokoro has are now offered: twenty-seven in all. Heart is the new default voice, with Bella a close second; the voice you saved before is kept.
+
+### Changed
+
+- **Answers are read the way they are said.** Dates (`16/12/2026`, `2026-12-16`, `16 Dec. 2026`) come out in full, money (`$1,234.56`, `£5`, `$2.5 million`) is said with its unit, page ranges (`pp. 12-15`) as pages 12 to 15, and `e.g.`, `i.e.`, `etc.`, `vs.`, `approx.` and chapter and figure numbers are spelled out. Version numbers are said with their points (`0.3.48`), `&` is "and", `C#`, `C++` and `.NET` are said as people say them, underscores become spaces, and a spaced dash becomes a short pause. Reading text aloud that has none of these sounds the same as before.
+
 ## 0.3.47 - 16-12-2026
 
 ### Added

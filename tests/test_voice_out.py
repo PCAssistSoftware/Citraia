@@ -28,7 +28,9 @@ from citraia.modules.speech import (
 from citraia.webui.avatar import TALK_AFTER_SECONDS, VOICE_WAIT_SECONDS
 from citraia.webui.context import set_context
 from citraia.webui.voice_out import (
+    GAP_HEADER,
     MAX_CHARS,
+    PARAGRAPH_END,
     RATE_HEADER,
     ROUTE,
     SAMPLE_TEXT,
@@ -95,9 +97,29 @@ def test_short_sentences_are_joined_into_one_piece():
     assert " ".join(pieces).count("Maybe.") == 6
 
 
+def test_a_piece_that_ends_a_paragraph_carries_the_mark():
+    pieces = pieces_for(
+        "A short opening line.\n\nThen a second paragraph with a good many more words in it than the first.\n"
+    )
+    assert pieces[0] == "A short opening line." + PARAGRAPH_END
+    assert len(pieces) == 2 and pieces[-1].endswith(PARAGRAPH_END)
+
+
+def test_a_streamed_piece_cut_inside_a_line_has_no_paragraph_mark():
+    stream = SpeechStream()
+    pieces = stream.feed("Here is the first idea, and it matters. And the second one is coming")
+    assert pieces == ["Here is the first idea, and it matters."]  # more of the same line follows
+
+
+def test_list_items_end_their_pieces_with_the_mark_and_nothing_is_lost():
+    pieces = pieces_for("Steps:\n\n- Open it.\n- Close it.\n- Done now.\n")
+    assert all(p.endswith(PARAGRAPH_END) for p in pieces[:-1])
+    assert " ".join(p.strip() for p in pieces) == "Steps: Open it. Close it. Done now."
+
+
 def test_abbreviations_and_list_numbers_do_not_end_a_piece():
     pieces = pieces_for("Ask Dr. Smith, e.g. in the morning, about the 3.5 litres. Then rest well.")
-    assert " ".join(pieces).startswith("Ask Dr. Smith, e.g. in the morning")
+    assert " ".join(pieces).startswith("Ask Dr. Smith, for example, in the morning")
     assert all(not p.endswith(("Dr.", "e.g.")) for p in pieces)
 
 
@@ -282,6 +304,17 @@ async def test_the_asked_speed_stays_inside_what_the_voice_model_accepts():
     assert [call[3] for call in client.calls] == [2.0, 0.5]
 
 
+def test_the_pause_after_a_piece_is_longer_after_a_paragraph_and_kept_in_range():
+    module = module_with(FakeVoiceClient([KOKORO]))
+    assert module.gap_for(False) == 0.0
+    assert module.gap_for(True) == 0.3
+    assert module.gap_for(False, pause=0.5) == 0.5
+    assert (
+        module.gap_for(True, pause=0.5, paragraph_pause=0.2) == 0.5
+    )  # never shorter than the plain pause
+    assert module.gap_for(True, paragraph_pause=99) == 3.0
+
+
 def test_every_offered_voice_is_named_for_the_settings_list():
     assert "bf_emma" in VOICES and all(label for label in VOICES.values())
     assert Settings().modules.speech.voice in VOICES
@@ -390,6 +423,39 @@ async def test_the_controller_drives_the_player_and_hears_back(user: User):
     assert js.calls[-1] == 'lrVoice.close("abc")'
 
 
+async def test_pausing_and_resuming_follow_what_the_player_reports(user: User):
+    js, changes = Js(), []
+    holder: dict[str, ReadAloud] = {}
+
+    @ui.page("/voice-test-pause")
+    def page() -> None:
+        holder["v"] = ReadAloud(
+            lambda kind, voice_id: changes.append((kind, voice_id)),
+            run_js=js,
+            notify=lambda *a, **k: None,
+        )
+
+    await user.open("/voice-test-pause")
+    voice = holder["v"]
+    voice.toggle_pause()  # nothing is being read: no call
+    assert js.calls == []
+    voice.begin("p1")
+    voice.toggle_pause()
+    assert (
+        js.calls[-1] == "lrVoice.pause()" and not voice.paused
+    )  # held only once the player says so
+    voice._event(SimpleNamespace(args={"type": "pause", "id": "p1"}))
+    assert voice.paused
+    voice.toggle_pause()
+    assert js.calls[-1] == "lrVoice.resume()"
+    voice._event(SimpleNamespace(args={"type": "resume", "id": "p1"}))
+    assert not voice.paused
+    voice._event(SimpleNamespace(args={"type": "pause", "id": "p1"}))
+    voice._event(SimpleNamespace(args={"type": "end", "id": "p1"}))
+    assert not voice.active and not voice.paused  # a reading that ends is no longer held
+    assert [kind for kind, _ in changes] == ["pause", "resume", "pause", "end"]
+
+
 async def test_a_message_from_an_old_reading_is_ignored_and_an_error_is_shown(user: User):
     js, changes, notices = Js(), [], []
     holder: dict[str, ReadAloud] = {}
@@ -454,7 +520,7 @@ async def test_the_route_turns_text_into_an_mp3(user: User, voice_web):
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/mpeg"
     assert response.content == MP3
-    assert lemonade.spoken == [("Hello there.", "kokoro-v1", "bf_emma", 1.0)]
+    assert lemonade.spoken == [("Hello there.", "kokoro-v1", "af_heart", 1.0)]
 
 
 async def test_the_route_tells_the_player_how_fast_to_play_for_the_pitch(user: User, voice_web):
@@ -474,6 +540,26 @@ async def test_the_route_tells_the_player_how_fast_to_play_for_the_pitch(user: U
     )
     assert float(asked.headers[RATE_HEADER]) == 1.0
     assert lemonade.spoken[-1] == ("Hi.", "kokoro-v1", "am_adam", 1.4)
+
+
+async def test_the_route_tells_the_player_how_long_to_pause(user: User, voice_web):
+    _, lemonade = voice_web
+    await user.open("/")
+
+    plain = await user.http_client.post(ROUTE, json={"text": "Hello."})
+    assert float(plain.headers[GAP_HEADER]) == 0.0
+    paragraph = await user.http_client.post(ROUTE, json={"text": "Hello." + PARAGRAPH_END})
+    assert float(paragraph.headers[GAP_HEADER]) == 0.3
+    assert lemonade.spoken[-1][0] == "Hello."  # the mark is not spoken
+    # The form's values win, as for Try this voice.
+    asked = await user.http_client.post(
+        ROUTE, json={"text": "Hello.", "pause": 0.7, "paragraph_pause": 1.5}
+    )
+    assert float(asked.headers[GAP_HEADER]) == 0.7
+    asked = await user.http_client.post(
+        ROUTE, json={"text": "Hello.\n", "pause": 0.7, "paragraph_pause": 1.5}
+    )
+    assert float(asked.headers[GAP_HEADER]) == 1.5
 
 
 async def test_numbers_that_are_not_numbers_are_refused_and_big_ones_are_kept_in_range(
@@ -522,6 +608,31 @@ async def test_answers_get_a_speaker_button_only_while_speech_is_on(user: User, 
     with_button._footer.set_visibility(True)
     assert with_button._read_button.visible
     assert not without._read_button.visible
+
+
+async def test_a_pause_button_shows_only_while_the_answer_is_being_read(user: User, voice_web):
+    from citraia.webui.bubbles import AssistantBubble
+
+    holder: dict[str, AssistantBubble] = {}
+    pressed: list[str] = []
+
+    @ui.page("/pause-test")
+    def page() -> None:
+        holder["b"] = AssistantBubble(
+            on_read=lambda b: None, on_pause=lambda b: pressed.append(b.voice_id)
+        )
+
+    await user.open("/pause-test")
+    bubble = holder["b"]
+    assert not bubble._pause_button.visible
+    bubble.set_reading(True)
+    assert bubble._pause_button.visible and bubble._pause_button.props["icon"] == "pause"
+    bubble._pause()
+    assert pressed == [bubble.voice_id]
+    bubble.set_reading(True, paused=True)
+    assert bubble._pause_button.props["icon"] == "play_arrow"
+    bubble.set_reading(False)
+    assert not bubble._pause_button.visible
 
 
 async def test_the_speaker_button_reads_the_answer_and_a_second_press_stops(user: User, voice_web):
@@ -573,6 +684,16 @@ async def test_the_voice_settings_are_saved(user: User, voice_web):
     assert saved["modules"]["speech"]["read_aloud"] is True
 
 
+async def test_the_pauses_are_saved(user: User, voice_web):
+    context, _ = voice_web
+    await open_section(user, "speech")
+    user.find(marker="speech-pause").clear().type("0.4")
+    user.find(marker="speech-paragraph-pause").clear().type("0.9")
+    await save(user)
+    speech = context.settings.modules.speech
+    assert speech.pause == 0.4 and speech.paragraph_pause == 0.9
+
+
 async def test_the_pitch_is_saved(user: User, voice_web):
     context, _ = voice_web
     await open_section(user, "speech")
@@ -599,7 +720,7 @@ async def test_try_this_voice_says_the_sample_with_the_forms_values(user: User, 
     script = asked[0]
     assert json.dumps(SAMPLE_TEXT) in script
     options = json.loads(script[script.index(", {") + 2 : -1])
-    assert options["pitch"] == 3 and options["voice"] == "bf_emma" and options["speed"] == 1.0
+    assert options["pitch"] == 3 and options["voice"] == "af_heart" and options["speed"] == 1.0
 
 
 async def test_a_problem_the_player_reports_is_shown(user: User, voice_web):
@@ -608,3 +729,13 @@ async def test_a_problem_the_player_reports_is_shown(user: User, voice_web):
     await open_section(user, "speech")
     user.find(marker="speech-try-voice").click()
     await user.should_see("Lemonade could not speak.")
+
+
+def test_the_voice_list_is_american_and_british_english_with_heart_first_and_as_the_default():
+    from citraia.config import SpeechSettings
+
+    voices = list(VOICES)
+    assert voices[:2] == ["af_heart", "af_bella"]
+    assert SpeechSettings().voice == "af_heart"
+    assert all(v[:2] in ("af", "am", "bf", "bm") for v in voices)
+    assert len(voices) == 27 and "am_santa" not in voices

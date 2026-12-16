@@ -55,8 +55,39 @@ window.lrMic = (function () {
     const TARGET_RATE = 16000;
     const MAX_SECONDS = __MAX_SECONDS__;
     let stream = null, context = null, source = null, node = null, chunks = [], rate = TARGET_RATE, kept = 0;
+    let analyser = null, meter = null, toAvatar = false, shown = 0;
+
+    function tell(value) {
+        const frame = document.querySelector('.lr-avatar iframe');
+        if (frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'level', value: value }, '*');
+    }
+
+    // How loud the microphone is, many times a second, for the avatar (only while the app asks for it).
+    function startMeter() {
+        stopMeter();
+        analyser = context.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);  // a side branch: it is not connected onwards, so nothing is played
+        const samples = new Float32Array(analyser.fftSize);
+        meter = setInterval(function () {
+            if (!toAvatar) return;
+            analyser.getFloatTimeDomainData(samples);
+            let sum = 0;
+            for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+            const loud = Math.min(1, Math.sqrt(sum / samples.length) * 6);
+            shown = loud > shown ? loud : shown * 0.8;  // opens at once, closes more slowly
+            tell(shown);
+        }, 33);
+    }
+
+    function stopMeter() {
+        if (meter) { clearInterval(meter); meter = null; }
+        if (analyser) { try { analyser.disconnect(); } catch (e) {} analyser = null; }
+        shown = 0;
+    }
 
     function release() {
+        stopMeter();
         if (node) { node.onaudioprocess = null; try { node.disconnect(); } catch (e) {} }
         if (source) { try { source.disconnect(); } catch (e) {} }
         if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); }
@@ -195,6 +226,7 @@ window.lrMic = (function () {
                 source = context.createMediaStreamSource(stream);
                 node = context.createScriptProcessor(4096, 1, 1);
                 chunks = []; kept = 0;
+                startMeter();
                 node.onaudioprocess = function (ev) {
                     if (kept >= MAX_SECONDS * rate) return;
                     const copy = new Float32Array(ev.inputBuffer.getChannelData(0));
@@ -228,6 +260,11 @@ window.lrMic = (function () {
             }
         },
         cancel: function () { release(); chunks = []; kept = 0; },
+        // The app turns this on while the avatar is listening and off when it is busy or speaking.
+        avatarLevels: function (on) {
+            toAvatar = !!on;
+            if (!on) { shown = 0; tell(0); }
+        },
         startLive: async function () {
             const problem = window.lrMic.problem();
             if (problem) return { error: problem };
@@ -251,6 +288,7 @@ window.lrMic = (function () {
                 ratio = rate / TARGET_RATE; phase = 0; carry = new Float32Array(0); outgoing = [];
                 source = context.createMediaStreamSource(stream);
                 node = context.createScriptProcessor(4096, 1, 1);
+                startMeter();
                 node.onaudioprocess = function (ev) {
                     const out = livePush(new Float32Array(ev.inputBuffer.getChannelData(0)));
                     for (let i = 0; i < out.length; i++) outgoing.push(out[i]);
@@ -347,8 +385,11 @@ class DictationButton:
         live: Callable[[], bool] | None = None,
         run_js: RunJs | None = None,
         notify: Callable[..., Any] | None = None,
+        on_recording: Callable[[bool], None] | None = None,
     ) -> None:
         self._on_text = on_text
+        self._on_recording = on_recording or (lambda recording: None)
+        self._recording = False
         # Live dictation writes into the message box as the words arrive, so it needs to read and set the text.
         self._get_text = get_text or (lambda: "")
         self._set_text = set_text or (lambda text: None)
@@ -359,7 +400,6 @@ class DictationButton:
         self._partial = ""
         self._run_js = run_js or ui.run_javascript
         self._notify = notify or ui.notify
-        self.recording = False
         self.working = False
         self.button = ui.button(icon="mic", on_click=self.clicked)
         self.button.props("flat round dense").mark("mic")
@@ -369,6 +409,17 @@ class DictationButton:
         with self.button:
             self._tip = ui.tooltip("Dictate a message")
         self._show()
+
+    @property
+    def recording(self) -> bool:
+        return self._recording
+
+    @recording.setter
+    def recording(self, value: bool) -> None:
+        # The page hears when the microphone goes on and off (the avatar listens while it is on).
+        if value != self._recording:
+            self._recording = value
+            self._on_recording(value)
 
     def set_visible(self, visible: bool) -> None:
         self.button.set_visibility(visible)

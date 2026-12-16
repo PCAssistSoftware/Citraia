@@ -285,9 +285,15 @@ class SpeechSettings(BaseModel):
     # still has a speaker button. ``voice_model`` empty = a text-to-speech model Lemonade has downloaded.
     read_aloud: bool = False
     voice_model: str = ""
-    voice: str = "bf_emma"
+    voice: str = "af_heart"
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
     pitch: float = Field(default=0.0, ge=-6.0, le=12.0)  # semitones; 0 is the voice as it is
+    pause: float = Field(
+        default=0.0, ge=0.0, le=3.0
+    )  # seconds of silence added between pieces of speech
+    paragraph_pause: float = Field(
+        default=0.3, ge=0.0, le=3.0
+    )  # seconds after a paragraph, list item or heading
 
 
 class ModulesSettings(BaseModel):
