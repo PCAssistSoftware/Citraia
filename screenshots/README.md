@@ -28,15 +28,17 @@ The six lemons and three cats to choose from (Settings > Interface), and what th
 | The model's thinking and a tool call, opened: the arguments it sent and the result it got | A picture attached to a message, for a model that can see |
 | ![A PDF attached to a message](attachment-file.png) | ![A picture drawn by an image model](drawing.png) |
 | A document attached to a message: its text is read and sent along | A picture drawn by an image model, with Save and Copy buttons |
-| ![A follow-up message waiting while the assistant works](queued-message.png) | |
-| Typing while the assistant works: the message waits in the strip above the box (the cross takes it back) and goes to the assistant at its next step | |
+| ![A follow-up message waiting while the assistant works](queued-message.png) | ![A reply being read aloud, with stop and pause buttons and the avatar speaking](read-aloud.png) |
+| Typing while the assistant works: the message waits in the strip above the box (the cross takes it back) and goes to the assistant at its next step | A reply being read aloud: the speaker button became stop and pause, and the avatar's mouth follows the voice |
 
 ## Chats, folders and search
 
 | | |
 |---|---|
 | ![Search results with the matching words highlighted](search.png) | ![The menu on a chat](chat-menu.png) |
-| Searching: the matching words are highlighted in the title, and a piece of the best matching message is shown | The menu on every chat: rename, move to a folder, tags, export as Markdown, delete |
+| Searching: the matching words are highlighted in the title, and a piece of the best matching message is shown. Opening a result scrolls to the message that matched | The menu on every chat: rename, move to a folder, tags, export as Markdown, delete |
+| ![Find in this chat: every match marked, the current one in orange, with a count and arrows](find-in-chat.png) | |
+| Find in this chat (Ctrl+F or the magnifier in the header): every match is marked, the current one is orange, and the bar says how many there are and steps through them | |
 
 ## Models and what is sent
 
@@ -64,14 +66,16 @@ Read-only screens at the bottom of the right-hand panel.
 
 ## Settings
 
-Fourteen sections, each saved with the Save button, except the lists (memories, knowledge bases, MCP servers, jobs), which act at once.
+Sixteen sections, each saved with the Save button, except the lists (memories, knowledge bases, MCP servers, jobs), which act at once.
 
 | | |
 |---|---|
 | ![Settings: Lemonade](settings-lemonade.png) | ![Settings: Assistant](settings-assistant.png) |
 | Lemonade: the address, an optional key, the default models | Assistant: the base instructions |
-| ![Settings: Persona](settings-persona.png) | ![Settings: Interface](settings-interface.png) |
-| Persona: who the assistant is and how it writes | Interface: theme, the thinking panel and the avatar |
+| ![Settings: Persona](settings-persona.png) | ![Settings: Saved prompts](settings-saved-prompts.png) |
+| Persona: who the assistant is and how it writes | Saved prompts: reusable messages, called by name with a slash, with starters and prompt packs |
+| ![Settings: Interface](settings-interface.png) | |
+| Interface: theme, the thinking panel and the avatar | |
 | ![Settings: Storage](settings-storage.png) | ![Settings: Web search](settings-web-search.png) |
 | Storage: where the data is kept and what uses the space | Web search: one of four services |
 | ![Settings: File system access](settings-file-system.png) | ![Settings: Image generation](settings-image-generation.png) |
@@ -82,6 +86,8 @@ Fourteen sections, each saved with the Save button, except the lists (memories, 
 | Modules: switch whole abilities on and off | Knowledge bases: your own documents, one portable file each |
 | ![Settings: MCP servers](settings-mcp-servers.png) | ![Settings: Scheduler](settings-scheduler.png) |
 | MCP servers: tools from other programs | Scheduler: saved jobs and their last runs |
+| ![Settings: Speech, dictation](settings-dictation.png) | ![Settings: Speech, reading aloud](settings-speech.png) |
+| Speech, dictation: the speech-to-text model, live dictation, and how to get a secure address for the microphone | Speech, reading aloud: the voice (27 to choose from), speed, pitch, pauses and Try this voice |
 
 ![The scheduled job form](job-form.png)
 
