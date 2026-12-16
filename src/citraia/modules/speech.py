@@ -1,11 +1,14 @@
-"""Dictation: turn what you say into text for the message box.
+"""Speech: dictation (what you say becomes text) and reading answers aloud (text becomes sound).
 
 The microphone button in the chat records in the browser, sends the recording to the app (``webui/dictation.py``), and
 the app hands it to this module, which asks a speech-to-text model on Lemonade (usually Whisper) for the words. The
 recording goes no further than your own Lemonade Server, so nothing leaves your network.
 
+Reading aloud goes the other way: the page (``webui/voice_out.py``) sends sentences to the app, and this module asks a
+text-to-speech model on Lemonade (``kokoro-v1``) to say each one, and hands back an MP3 file for the browser to play.
+
 The module has no tools for the assistant: it exists so it can be switched on and off with the others (Settings >
-Modules) and so the model and language have a home in the settings. The work is deliberately small:
+Modules) and so the models, voice and language have a home in the settings. The work is deliberately small:
 
 * choose the model (the one in Settings, or a Moonshine or Whisper model Lemonade has downloaded, smaller ones first),
 * refuse a recording that is empty or too long to be sensible,
@@ -68,6 +71,30 @@ NO_MODEL = (
 )
 
 
+# The voices Lemonade's Kokoro model speaks with (the first letter is the accent, the second the voice: a = American,
+# b = British, f = female, m = male). Others exist; these were tried on a real server.
+VOICES: dict[str, str] = {
+    "bf_emma": "Emma (British, woman)",
+    "bf_isabella": "Isabella (British, woman)",
+    "bf_alice": "Alice (British, woman)",
+    "bm_george": "George (British, man)",
+    "bm_lewis": "Lewis (British, man)",
+    "bm_daniel": "Daniel (British, man)",
+    "af_heart": "Heart (American, woman)",
+    "af_bella": "Bella (American, woman)",
+    "af_nicole": "Nicole (American, woman)",
+    "af_sarah": "Sarah (American, woman)",
+    "af_sky": "Sky (American, woman)",
+    "am_adam": "Adam (American, man)",
+    "am_michael": "Michael (American, man)",
+}
+
+# Longest text sent to the speaker in one go; a reply is spoken a sentence or two at a time, far below this.
+MAX_SPEAK_CHARS = 2000
+
+NO_VOICE_MODEL = "Lemonade has no text-to-speech model downloaded. Download kokoro-v1 in Lemonade, then try again."
+
+
 class SpeechError(Exception):
     """Dictation failed; the message says why and is fit to show as it is."""
 
@@ -82,9 +109,7 @@ def preferred(names: list[str], order: tuple[str, ...] = PREFERRED_MODELS) -> st
 class SpeechModule(Module):
     name = "Speech"
     config_key = "speech"
-    description = (
-        "Dictate messages with the microphone button, using a speech-to-text model on Lemonade."
-    )
+    description = "Dictate messages with the microphone button and have answers read aloud, using speech models on Lemonade."
 
     def __init__(self, settings: Settings, client: Any) -> None:
         super().__init__(settings)
@@ -106,6 +131,34 @@ class SpeechModule(Module):
         except LemonadeError as error:
             raise SpeechError(str(error)) from error
         return text.strip()
+
+    async def voice_model(self) -> str:
+        """The text-to-speech model: the one in Settings, or the first Lemonade has downloaded (``kokoro-v1`` first)."""
+        chosen = self.settings.modules.speech.voice_model
+        if chosen:
+            return chosen
+        try:
+            models = await self._client.list_models()
+        except LemonadeError as error:
+            raise SpeechError(str(error)) from error
+        found = preferred([m.id for m in models if m.is_tts], ("kokoro-v1",))
+        if found is None:
+            raise SpeechError(NO_VOICE_MODEL)
+        return found
+
+    async def speak(self, text: str) -> bytes:
+        """An MP3 recording of ``text`` read aloud with the chosen voice, or a ``SpeechError`` saying what went wrong."""
+        text = text.strip()
+        if not text:
+            raise SpeechError("There is nothing to read.")
+        if len(text) > MAX_SPEAK_CHARS:
+            raise SpeechError("That is too much to read in one piece.")
+        config = self.settings.modules.speech
+        model = await self.voice_model()
+        try:
+            return await self._client.speak(text, model, voice=config.voice, speed=config.speed)
+        except LemonadeError as error:
+            raise SpeechError(str(error)) from error
 
     async def live_model(self) -> str:
         """The model for live dictation: the one in Settings, or the best live-capable one Lemonade has."""

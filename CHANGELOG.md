@@ -2,6 +2,16 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.46 - 16-12-2026
+
+### Added
+
+- **Read aloud.** Every answer now has a speaker button beside the copy button. Press it and the answer is spoken by a text-to-speech model on your own Lemonade Server (Kokoro, `kokoro-v1`); press it again to stop. Code blocks, tables, web addresses, pictures and the Markdown marks are left out, so what you hear is the prose. The sound is made sentence by sentence, so the voice starts within a second or so, even on a long answer.
+- **Read every reply aloud.** A new switch in Settings > Speech reads each reply as it arrives: the first sentence is spoken while the model is still writing the rest. It is off by default.
+- **The avatar's mouth follows the voice.** While an answer is read aloud, the avatar's mouth is driven by the loudness of the sound itself instead of by the text, and it goes back to rest when the voice ends. A reply that is not read aloud behaves as before.
+- **Voice settings.** Settings > Speech gains the text-to-speech model (left blank, the app uses `kokoro-v1` or the first one Lemonade has), a choice of thirteen voices (British and American, women and men; the default is Emma), and the speaking speed. The Speech switch under Settings > Modules covers both dictation and reading aloud.
+- Nothing is sent anywhere except your own Lemonade Server, and the first reading after Lemonade starts is a little slower while it loads the voice model into its own slot (the chat model is left alone). The browser only makes sound after you have used the page once, so a reply read aloud before your first click or key press shows a notice instead.
+
 ## 0.3.45 - 15-12-2026
 
 ### Fixed

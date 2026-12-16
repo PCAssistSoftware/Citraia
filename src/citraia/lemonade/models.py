@@ -131,6 +131,11 @@ class ModelInfo(BaseModel):
         return "transcription" in {label.lower() for label in self.labels}
 
     @property
+    def is_tts(self) -> bool:
+        """A text-to-speech model (it speaks text aloud)."""
+        return "tts" in {label.lower() for label in self.labels}
+
+    @property
     def is_realtime(self) -> bool:
         """A speech-to-text model that can also work on a live stream of audio."""
         return "realtime-transcription" in {label.lower() for label in self.labels}

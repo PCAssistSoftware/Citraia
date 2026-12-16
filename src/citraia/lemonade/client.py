@@ -453,6 +453,34 @@ class LemonadeClient:
         except (ValueError, AttributeError) as error:
             raise LemonadeError("Lemonade's answer did not contain any text.") from error
 
+    async def speak(self, text: str, model: str, *, voice: str = "", speed: float = 1.0) -> bytes:
+        """Speak ``text`` with a text-to-speech model, using Lemonade's ``/audio/speech``. Returns an MP3 file.
+
+        The first call may also load the model, so it can be slow; after that a sentence takes a fraction of a second.
+        """
+        body: dict[str, Any] = {
+            "model": model,
+            "input": text,
+            "response_format": "mp3",
+            "speed": speed,
+        }
+        if voice:
+            body["voice"] = voice
+        try:
+            response = await self._http.post("audio/speech", json=body)
+            response.raise_for_status()
+            if not response.content:
+                raise LemonadeError(f"Lemonade sent no sound back from '{model}'.")
+            return response.content
+        except httpx.HTTPStatusError as error:
+            raise LemonadeError(
+                f"Lemonade could not speak with '{model}': {_server_message(error.response)}"
+            ) from error
+        except httpx.HTTPError as error:
+            raise LemonadeError(
+                f"Could not reach Lemonade to speak: {type(error).__name__}: {error}"
+            ) from error
+
     # --- embeddings and one-shot JSON ---------------------------------------------------------------
 
     async def embed(self, texts: Sequence[str], model: str) -> list[list[float]]:

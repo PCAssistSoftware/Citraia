@@ -68,6 +68,9 @@ REMIND_SECONDS = 15
 LISTEN_SECONDS = 4.0  # after the last key press, back to idle
 MOOD_SECONDS = 6.0  # how long a happy or annoyed look lasts
 TALK_AFTER_SECONDS = 2.5  # the mouth keeps going this long after the reply has arrived, then stops
+# A reply that is read aloud ends when the voice does. If the page never says so (a browser that dropped the message),
+# the avatar stops waiting after this long with no sound.
+VOICE_WAIT_SECONDS = 60.0
 ZOOM = 1.1  # the avatar a little larger in its box: with no caption, the ring (and a lemon's arms and legs) still fit
 TEXT_SPEED = (
     45  # characters per second the mouth follows (the page's own default is a slow reading pace)
@@ -133,6 +136,11 @@ class AvatarBrain:
         self._mood_until = 0.0
         self._stop_talk_at = 0.0
         self._text = ""  # reply text not yet passed to the page
+        # Reading aloud: the voice, not the text, moves the mouth. ``voiced`` is set by the page while a reply is being
+        # read; ``audio_playing`` is true from the first sound to the last.
+        self.voiced = False
+        self.audio_playing = False
+        self._voice_deadline = 0.0
 
     # --- what happened ---------------------------------------------------------------------------------------
 
@@ -158,9 +166,13 @@ class AvatarBrain:
         """One event from the conversation while the reply arrives."""
         match event:
             case TextDelta(text=piece):
+                if self.voiced:
+                    return  # the voice moves the mouth; the avatar speaks when the first sound plays
                 self._text += piece  # passed on in batches by ``tick``
                 self.state = "speaking"  # the page switches itself when the first text arrives
             case ReasoningDelta() | ToolStarted():
+                if self.voiced and self.audio_playing:
+                    return  # still speaking what came before: keep the mouth going
                 self.flush()
                 if self.state == "speaking":
                     self._send({"type": "textStop"})
@@ -171,11 +183,16 @@ class AvatarBrain:
         self.busy = False
         self._touch()
         self.flush()
-        if ok:
+        if ok and self.voiced:
+            # The words are still being spoken: the voice ending, not a timer, stops the mouth.
+            self._voice_deadline = self._clock() + VOICE_WAIT_SECONDS
+            self._set_mood("happy")
+        elif ok:
             self._send({"type": "textEnd"})
             self._stop_talk_at = self._clock() + TALK_AFTER_SECONDS
             self._set_mood("happy")
         else:
+            self.voiced = False
             self._send({"type": "textStop"})
             self._set_state("idle")
             self._set_mood("annoyed")
@@ -184,10 +201,31 @@ class AvatarBrain:
     def turn_stopped(self) -> None:
         """The Stop button."""
         self.busy = False
+        self.voiced = False
         self._touch()
         self._text = ""
         self._send({"type": "textStop"})
         self._set_state("idle")
+
+    def voice_started(self) -> None:
+        """Sound has begun to play: the avatar speaks (the page sends the loudness, which moves the mouth)."""
+        self.audio_playing = True
+        self._touch()
+        self._set_state("speaking")
+
+    def voice_ended(self) -> None:
+        """The reading is over (finished, stopped or failed)."""
+        self.audio_playing = False
+        self.voiced = False
+        self._voice_deadline = 0.0
+        self._touch()
+        if self.busy:
+            if self.state == "speaking":
+                self._set_state("thinking")
+        elif self.job_active:
+            self._set_state("thinking")
+        elif self.state in ("speaking", "thinking"):
+            self._set_state("idle")
 
     def job_running(self, running: bool) -> None:
         """A scheduled job is running (or has just ended). Called every second or so by the page.
@@ -225,6 +263,8 @@ class AvatarBrain:
         """Called a few times a second: pass on new text, and end listening, moods, talking and wakefulness."""
         self.flush()
         now = self._clock()
+        if self._voice_deadline and now >= self._voice_deadline and not self.audio_playing:
+            self.voice_ended()  # the page never said the reading ended: stop waiting for it
         if self._stop_talk_at and now >= self._stop_talk_at:
             self._stop_talk_at = 0.0
             self._send({"type": "textStop"})

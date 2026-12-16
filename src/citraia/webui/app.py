@@ -35,6 +35,7 @@ from citraia.webui.context import AppContext, set_context
 from citraia.webui.dictation import serve_dictation
 from citraia.webui.live_dictation import serve_live_dictation
 from citraia.webui.page import register_pages
+from citraia.webui.voice_out import serve_speak
 
 # The name of an environment variable, not a password (hence the scanner exemption).
 PASSWORD_ENV = "CITRAIA_PASSWORD"  # nosec B105
@@ -168,6 +169,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     serve_avatar()
     serve_dictation()
     serve_live_dictation()
+    serve_speak()
     register_pages()
 
     print(f"Settings: {context.settings_file}")

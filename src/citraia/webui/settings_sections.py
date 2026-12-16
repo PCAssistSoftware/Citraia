@@ -34,6 +34,7 @@ from citraia.config import Settings
 from citraia.modules import AutoBackupModule, Module, ModuleRegistry
 from citraia.modules.backup import BackupError
 from citraia.modules.memory import MemoryModule
+from citraia.modules.speech import VOICES
 from citraia.webui.avatar import FIGURES, POSITIONS, STYLES
 from citraia.webui.memories_dialog import build_memories
 
@@ -59,6 +60,7 @@ class ModelChoices:
     image: list[str] = field(default_factory=list)
     transcription: list[str] = field(default_factory=list)
     realtime: list[str] = field(default_factory=list)
+    speech_out: list[str] = field(default_factory=list)
 
 
 def _note(text: str) -> None:
@@ -633,11 +635,52 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
     if not models.transcription:
         _note("Lemonade has no speech-to-text model downloaded yet. Whisper-Small is a good start.")
 
+    ui.separator().classes("q-my-sm")
+    read_aloud = ui.switch("Read every reply aloud", value=config_.read_aloud).mark(
+        "speech-read-aloud"
+    )
+    voice_model = ui.select(
+        _options(
+            models.speech_out,
+            config_.voice_model,
+            "(a text-to-speech model Lemonade has downloaded)",
+        ),
+        value=config_.voice_model,
+        label="Text-to-speech model",
+    ).classes("w-full")
+    voice_model.mark("speech-voice-model")
+    voices = dict(VOICES)
+    if config_.voice and config_.voice not in voices:
+        voices[config_.voice] = config_.voice
+    voice = ui.select(voices, value=config_.voice or None, label="Voice").classes("w-full")
+    voice.mark("speech-voice")
+    speed = (
+        ui.number("Speaking speed", value=config_.speed, min=0.5, max=2.0, step=0.1, precision=1)
+        .props("outlined dense")
+        .classes("w-full")
+        .mark("speech-speed")
+    )
+    _note(
+        "Every answer has a speaker button that reads it aloud. With the switch on, each reply is read as it arrives: "
+        "the first sentence is spoken while the model is still writing the rest, and the avatar's mouth follows the "
+        "voice. Code, tables and web addresses are skipped. The voice is made by a text-to-speech model on your own "
+        "Lemonade Server (kokoro-v1), and the sound goes to this browser."
+    )
+    if not models.speech_out:
+        _note(
+            "Lemonade has no text-to-speech model downloaded yet. Download kokoro-v1 in Lemonade to use this."
+        )
+
     def apply() -> str | None:
         config_.model = model.value or ""
         config_.language = (language.value or "").strip()
         config_.live = bool(live.value)
         config_.live_model = live_model.value or ""
+        config_.read_aloud = bool(read_aloud.value)
+        config_.voice_model = voice_model.value or ""
+        config_.voice = voice.value or ""
+        if speed.value:
+            config_.speed = max(0.5, min(2.0, float(speed.value)))
         return None
 
     return apply

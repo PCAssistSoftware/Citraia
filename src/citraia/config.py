@@ -281,6 +281,12 @@ class SpeechSettings(BaseModel):
     live: bool = False
     # The model for live dictation (it must be labelled for live transcription). Empty = one Lemonade has downloaded.
     live_model: str = ""
+    # Reading replies aloud (text to speech). ``read_aloud`` reads every reply as it arrives; with it off, each answer
+    # still has a speaker button. ``voice_model`` empty = a text-to-speech model Lemonade has downloaded.
+    read_aloud: bool = False
+    voice_model: str = ""
+    voice: str = "bf_emma"
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
 
 
 class ModulesSettings(BaseModel):

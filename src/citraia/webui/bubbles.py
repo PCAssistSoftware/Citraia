@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -243,7 +244,15 @@ class AssistantBubble:
     messages, which all go into the one bubble).
     """
 
-    def __init__(self, *, thinking_open: bool = False, created_at: datetime | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        thinking_open: bool = False,
+        created_at: datetime | None = None,
+        on_read: Callable[[AssistantBubble], None] | None = None,
+    ) -> None:
+        self.voice_id = uuid.uuid4().hex[:10]  # names this answer to the page's reader
+        self._on_read = on_read
         self._reasoning = ""
         self._text = ""
         self._thinking_started: float | None = None
@@ -310,6 +319,14 @@ class AssistantBubble:
                     ui.button(icon="content_copy", on_click=self._copy).props(
                         "flat dense round size=sm"
                     ).tooltip("Copy the answer")
+                    self._read_button = (
+                        ui.button(icon="volume_up", on_click=self._read)
+                        .props("flat dense round size=sm")
+                        .mark("read-aloud")
+                    )
+                    with self._read_button:
+                        self._read_tip = ui.tooltip("Read the answer aloud")
+                    self._read_button.set_visibility(on_read is not None)
                 self._footer.set_visibility(False)
 
     # --- streaming ---------------------------------------------------------------------------------------
@@ -555,6 +572,20 @@ class AssistantBubble:
     def _note_text(self, text: str) -> None:
         self._note.text = text
         self._note.set_visibility(True)
+
+    @property
+    def answer_text(self) -> str:
+        """All the text of the answer (what Copy copies and what is read aloud)."""
+        return self._text
+
+    def set_reading(self, reading: bool) -> None:
+        """Show whether this answer is being read aloud (the speaker button becomes a stop button)."""
+        self._read_button.props(f"icon={'stop' if reading else 'volume_up'}")
+        self._read_tip.set_text("Stop reading" if reading else "Read the answer aloud")
+
+    def _read(self) -> None:
+        if self._on_read is not None:
+            self._on_read(self)
 
     async def _copy(self) -> None:
         ui.clipboard.write(self._text)

@@ -21,10 +21,11 @@ import logging
 import shutil
 import tempfile
 import time
+import weakref
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from nicegui import Client, ui
 
@@ -49,7 +50,7 @@ from citraia.chats import (
     format_duration,
 )
 from citraia.lemonade.client import LemonadeError
-from citraia.lemonade.events import RequestStats
+from citraia.lemonade.events import RequestStats, TextDelta
 from citraia.lemonade.models import ModelInfo, loaded_context_sizes
 from citraia.lemonade.selection import (
     ModelSelectionError,
@@ -105,6 +106,13 @@ from citraia.webui.sidebar import ChatList
 from citraia.webui.stats import SessionTotals, StatsPanel
 from citraia.webui.styles import CSS, JS
 from citraia.webui.usage_dialog import show_usage
+from citraia.webui.voice_out import (
+    VOICE_JS,
+    ReadAloud,
+    SpeechStream,
+    pieces_for,
+    reading_enabled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +164,9 @@ class ChatPage:
         self._context_windows: dict[str, int] = {}
         self._healthy = False
         self._busy = False
+        self._bubbles: weakref.WeakValueDictionary[str, AssistantBubble] = (
+            weakref.WeakValueDictionary()
+        )  # by voice id, so the player can tell a bubble its answer is being read
         self._delivered_note: str | None = (
             None  # a queued message the assistant has just been given
         )
@@ -203,6 +214,7 @@ class ChatPage:
         ui.add_css(CSS)
         ui.add_head_html(JS)
         ui.add_head_html(MIC_JS)
+        ui.add_head_html(VOICE_JS)
         ui.colors(primary="#2F6BFF")
         self.dark = ui.dark_mode(THEMES[self.context.settings.ui.theme][0])
 
@@ -430,6 +442,7 @@ class ChatPage:
                     live=lambda: self.context.settings.modules.speech.live,
                 )
                 self.mic.set_visible(self._speech_on())
+                self.voice = ReadAloud(self._voice_changed)
                 self.attach_button = ui.button(
                     icon="attach_file", on_click=lambda: self.upload.run_method("pickFiles")
                 )
@@ -534,6 +547,7 @@ class ChatPage:
             image=[m.id for m in models if m.category == "image"],
             transcription=[m.id for m in models if m.is_transcription],
             realtime=[m.id for m in models if m.is_realtime],
+            speech_out=[m.id for m in models if m.is_tts],
         )
         # What a loaded model was started with wins over its largest size.
         self._context_windows = {
@@ -759,6 +773,7 @@ class ChatPage:
             return
         self._unfollow()
         self._allowed_tools.clear()
+        self.voice.stop()
         self.conversation.new()
         self._show_messages([])
         self._reset_stats(None)
@@ -771,6 +786,7 @@ class ChatPage:
             return
         self._unfollow()
         self._allowed_tools.clear()
+        self.voice.stop()
         messages = self.conversation.open(session)
         self._show_messages(messages, running="running" in session.tags)
         if "running" in session.tags:
@@ -820,7 +836,7 @@ class ChatPage:
                 elif message.role == "assistant":
                     if bubble is None:
                         self._divider_if_new_day(message.created_at)
-                        bubble = AssistantBubble(
+                        bubble = self._new_bubble(
                             thinking_open=thinking_open, created_at=message.created_at
                         )
                     bubble.show_stored(message)
@@ -903,6 +919,41 @@ class ChatPage:
     def _speech_on(self) -> bool:
         speech = self._module(SpeechModule)
         return speech is not None and speech.enabled
+
+    def _reads_every_reply(self) -> bool:
+        """Is "read every reply aloud" on (and the Speech module with it)?"""
+        return self._speech_on() and self.context.settings.modules.speech.read_aloud
+
+    def _new_bubble(self, **options: Any) -> AssistantBubble:
+        """An assistant bubble, with a speaker button when the Speech module is on."""
+        bubble = AssistantBubble(
+            on_read=self._read_bubble if reading_enabled() else None, **options
+        )
+        self._bubbles[bubble.voice_id] = bubble
+        return bubble
+
+    def _read_bubble(self, bubble: AssistantBubble) -> None:
+        """The speaker button on an answer: read it aloud, or stop if it is being read now."""
+        if self.voice.id == bubble.voice_id:
+            self.voice.stop()
+            return
+        pieces = pieces_for(bubble.answer_text)
+        if not pieces:
+            ui.notify("There is nothing in this answer to read aloud.", timeout=2500)
+            return
+        self.voice.begin(bubble.voice_id)
+        for piece in pieces:
+            self.voice.add(piece)
+        self.voice.close()
+
+    def _voice_changed(self, kind: str, voice_id: str) -> None:
+        """The player started or finished a reading: the avatar and the speaker button follow."""
+        if kind == "start":
+            self.avatar.brain.voice_started()
+        elif kind == "end":
+            self.avatar.brain.voice_ended()
+        if bubble := self._bubbles.get(voice_id):
+            bubble.set_reading(kind == "start")
 
     def _dictated(self, text: str) -> None:
         """Words from the microphone go into the message box, after anything already typed, ready to edit."""
@@ -1180,8 +1231,13 @@ class ChatPage:
             now = datetime.now(UTC)
             self._divider_if_new_day(now)
             add_user_message(text, now, view_for(text, attachment))
-            bubble = AssistantBubble(thinking_open=thinking_open)
+            bubble = self._new_bubble(thinking_open=thinking_open)
         ui.run_javascript("lrScrollDown(true)")
+        reading = self._reads_every_reply()
+        stream = SpeechStream() if reading else None
+        self.avatar.brain.voiced = reading
+        if reading:
+            self.voice.begin(bubble.voice_id)
 
         async def run() -> Reply:
             # NiceGUI remembers "which container am I building inside" per task, and a new task starts
@@ -1191,6 +1247,9 @@ class ChatPage:
                     return  # the tab was closed: the turn carries on and is saved, there is just no one to show it to
                 bubble.on_event(event)
                 self.avatar.brain.on_event(event)
+                if stream is not None and isinstance(event, TextDelta):
+                    for piece in stream.feed(event.text):
+                        self.voice.add(piece)
                 if isinstance(event, ToolStarted | ToolFinished):
                     self.stats_panel.set_tool_calls(bubble.tool_chips())
                 if (
@@ -1240,6 +1299,10 @@ class ChatPage:
                 return
             bubble.finish(reply, lambda: self._continue_reply(bubble))
             self.avatar.brain.turn_finished(ok=True)
+            if stream is not None:
+                for piece in stream.finish():
+                    self.voice.add(piece)
+                self.voice.close()
             if reply.text and reply.finish_reason == "length":
                 self._continuable = bubble
             for stats in reply.round_stats or (
@@ -1252,6 +1315,8 @@ class ChatPage:
             completed = True
         finally:
             self._task = None
+            if reading and not completed:
+                self.voice.stop()  # stopped, failed or abandoned: nothing more will be said
             if not self._gone():
                 self._set_busy(False)
                 self.conversation.refresh_session()
@@ -1302,7 +1367,7 @@ class ChatPage:
             now = datetime.now(UTC)
             self._divider_if_new_day(now)
             add_user_message(prompt, now)
-            bubble = AssistantBubble()
+            bubble = self._new_bubble()
         ui.run_javascript("lrScrollDown(true)")
 
         # Drawing sends no tokens back, so there is nothing to stream: show an honest stopwatch instead.
@@ -1434,7 +1499,7 @@ class ChatPage:
             if not self.hint.is_deleted:
                 self.hint.delete()
             add_user_message(live.prompt, live.started_at)
-            bubble = AssistantBubble(
+            bubble = self._new_bubble(
                 thinking_open=self.context.settings.ui.thinking_open_by_default
             )
             for event in list(live.events):
