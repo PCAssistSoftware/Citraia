@@ -17,6 +17,7 @@ Stop button); ``try / except / else / finally``.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import shutil
 import tempfile
@@ -104,7 +105,7 @@ from citraia.webui.settings_dialog import open_settings
 from citraia.webui.settings_sections import ModelChoices
 from citraia.webui.sidebar import ChatList
 from citraia.webui.stats import SessionTotals, StatsPanel
-from citraia.webui.styles import CSS, JS
+from citraia.webui.styles import CSS, JS, SEARCH_JS
 from citraia.webui.usage_dialog import show_usage
 from citraia.webui.voice_out import (
     VOICE_JS,
@@ -215,6 +216,7 @@ class ChatPage:
         ui.add_head_html(JS)
         ui.add_head_html(MIC_JS)
         ui.add_head_html(VOICE_JS)
+        ui.add_head_html(SEARCH_JS)
         ui.colors(primary="#2F6BFF")
         self.dark = ui.dark_mode(THEMES[self.context.settings.ui.theme][0])
 
@@ -313,6 +315,7 @@ class ChatPage:
                 on_open=self._open_chat,
                 on_changed=self._chat_changed,
                 on_deleted=self._chat_deleted,
+                on_open_match=self._open_chat_at,
             )
             self.chat_list.build()
         self.right = ui.right_drawer(value=None, bordered=True).props(
@@ -781,7 +784,13 @@ class ChatPage:
         self.chat_list.render.refresh()
         self._update_title()
 
-    def _open_chat(self, session: ChatSession) -> None:
+    def _open_chat_at(self, session: ChatSession, message_id: int, search: str) -> None:
+        """Open a chat from a search result: scroll to the message that matched and mark the words in it."""
+        self._open_chat(session, jump_to=message_id, search=search)
+
+    def _open_chat(
+        self, session: ChatSession, *, jump_to: int | None = None, search: str = ""
+    ) -> None:
         if self._busy:
             ui.notify("Wait for the current reply to finish first.", type="warning")
             return
@@ -795,7 +804,10 @@ class ChatPage:
         self._reset_stats(messages)
         self.chat_list.render.refresh()
         self._update_title()
-        ui.run_javascript("lrScrollDown(true)")
+        if jump_to is not None:
+            ui.run_javascript(f"lrJumpTo({jump_to}, {json.dumps(search.split())})")
+        else:
+            ui.run_javascript("lrClearHighlight(); lrScrollDown(true)")
 
     def _chat_changed(self) -> None:
         self.conversation.refresh_session()
@@ -833,13 +845,14 @@ class ChatPage:
                     bubble = None
                     self._divider_if_new_day(message.created_at)
                     view = user_view(message.content)
-                    add_user_message(view.text, message.created_at, view)
+                    add_user_message(view.text, message.created_at, view, message.id)
                 elif message.role == "assistant":
                     if bubble is None:
                         self._divider_if_new_day(message.created_at)
                         bubble = self._new_bubble(
                             thinking_open=thinking_open, created_at=message.created_at
                         )
+                    bubble.mark_message(message.id)
                     bubble.show_stored(message)
                 elif message.role == "tool" and bubble is not None:
                     bubble.show_stored_tool_result(message)

@@ -33,6 +33,9 @@ class SearchHit:
 
     session: ChatSession
     snippet: str | None = None
+    message_id: int | None = (
+        None  # the message the snippet came from (to scroll to it when the chat is opened)
+    )
 
 
 @dataclass(frozen=True, slots=True)

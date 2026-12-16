@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.51 - 16-12-2026
+
+### Added
+
+- **Opening a search result jumps to the message that matched.** Click a chat in the search results and the chat opens scrolled to the message the search found, which glows for a moment, with the words you typed marked inside it. Opening a chat any other way works as before.
+
 ## 0.3.50 - 16-12-2026
 
 ### Fixed

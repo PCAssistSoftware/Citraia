@@ -217,9 +217,22 @@ def test_search_hits_carry_a_snippet_of_the_matching_message(library: ChatReposi
     ]
 
 
+def test_a_search_hit_names_the_message_the_snippet_came_from(repo: ChatRepository):
+    session = repo.create_session("Notes")
+    repo.add_message(session.id, "user", "nothing to see")
+    wanted = repo.add_message(session.id, "assistant", "the quokka is a small wallaby")
+    repo.add_message(session.id, "tool", "quokka quokka quokka quokka", tool_call_id="x")
+
+    (hit,) = repo.search_hits("quokka")
+
+    assert hit.message_id == wanted.id  # not the tool result, which is never shown as a match
+    assert hit.snippet is not None
+
+
 def test_a_chat_found_only_by_its_title_folder_or_tag_has_no_snippet(library: ChatRepository):
     assert [h.snippet for h in library.search_hits("work")] == [None]  # folder name
     assert [h.snippet for h in library.search_hits("cod")] == [None]  # tag
+    assert [h.message_id for h in library.search_hits("work")] == [None]
 
 
 def test_the_snippet_comes_from_the_best_matching_message_and_never_from_a_tool_result(

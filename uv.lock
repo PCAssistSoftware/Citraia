@@ -532,7 +532,7 @@ wheels = [
 
 [[package]]
 name = "citraia"
-version = "0.3.50"
+version = "0.3.51"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

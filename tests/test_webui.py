@@ -258,6 +258,58 @@ async def test_search_filters_the_chat_list(user: User, web: AppContext):
     assert not any("lions" in s for s in snippets)
 
 
+async def test_opening_a_search_result_scrolls_to_the_message_that_matched(
+    user: User, web: AppContext, monkeypatch: pytest.MonkeyPatch
+):
+    chat = web.repo.create_session("Zoo trip")
+    first = web.repo.add_message(chat.id, "user", "plan a day out")
+    web.repo.add_message(chat.id, "assistant", "sure")
+    match = web.repo.add_message(chat.id, "user", "also see the zebras")
+    reply = web.repo.add_message(chat.id, "assistant", "zebras are at the north gate")
+    scripts: list[str] = []
+    original = ui.run_javascript
+
+    def record(code: str, **kw: Any) -> Any:
+        scripts.append(code)
+        return original(code, **kw)
+
+    monkeypatch.setattr(ui, "run_javascript", record)
+    await user.open("/")
+    user.find(marker="search").type("zebr")
+    await user.should_see(marker="chat-snippet")
+
+    user.find(marker="chat-item").click()
+
+    await user.should_see("zebras are at the north gate")
+    assert any(s == f'lrJumpTo({match.id}, ["zebr"])' for s in scripts), scripts
+    # every message the page draws can be found by its own class
+    classes = {c for e in user.find(kind=ui.chat_message).elements for c in e.classes}
+    assert {f"lr-m-{first.id}", f"lr-m-{match.id}", f"lr-m-{reply.id}"} <= classes
+
+
+async def test_opening_a_chat_without_a_search_does_not_jump(
+    user: User, web: AppContext, monkeypatch: pytest.MonkeyPatch
+):
+    chat = web.repo.create_session("Plain")
+    web.repo.add_message(chat.id, "user", "hello there")
+    web.repo.add_message(chat.id, "assistant", "hi")
+    scripts: list[str] = []
+    original = ui.run_javascript
+
+    def record(code: str, **kw: Any) -> Any:
+        scripts.append(code)
+        return original(code, **kw)
+
+    monkeypatch.setattr(ui, "run_javascript", record)
+    await user.open("/")
+    await user.should_see("hi")
+    user.find(marker="chat-item").click()
+    await user.should_see("hi")
+
+    assert not any("lrJumpTo" in s for s in scripts)
+    assert any("lrClearHighlight()" in s for s in scripts)
+
+
 async def test_search_highlights_the_title_and_never_runs_html_in_a_chat(
     user: User, web: AppContext
 ):

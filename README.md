@@ -266,7 +266,7 @@ A deliberate design priority, because a local model's context is precious:
 
 ### Organising your chats
 
-Folders and tags, rename and move, full-text search across titles, messages, folders and tags (with the matching words highlighted), automatic tags that say how a chat was used (`image`, `coder`, `mcp`, `scheduled`), and **export to
+Folders and tags, rename and move, full-text search across titles, messages, folders and tags (with the matching words highlighted, and opening a result scrolls to the message that matched and marks the words in it), automatic tags that say how a chat was used (`image`, `coder`, `mcp`, `scheduled`), and **export to
 Markdown** with the thinking, tool use and pictures kept.
 
 ### Safe by design

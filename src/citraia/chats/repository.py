@@ -452,19 +452,23 @@ class ChatRepository:
 
         sql = f"{_SESSION_SELECT} WHERE {' OR '.join(conditions)} ORDER BY s.updated_at DESC, s.rowid DESC"
         sessions = [_session_from_row(row) for row in self._db.conn.execute(sql, params)]
-        snippets = self._best_snippets(params["fts"], text) if "fts" in params else {}
-        return [SearchHit(session, snippets.get(session.id)) for session in sessions]
+        best = self._best_snippets(params["fts"], text) if "fts" in params else {}
+        hits = []
+        for session in sessions:
+            message_id, snippet = best.get(session.id, (None, None))
+            hits.append(SearchHit(session, snippet, message_id))
+        return hits
 
-    def _best_snippets(self, fts_query: str, typed: str) -> dict[str, str]:
-        """For each chat with a matching message, the snippet of its best-ranked matching message.
+    def _best_snippets(self, fts_query: str, typed: str) -> dict[str, tuple[int, str]]:
+        """For each chat with a matching message, that message's id and the snippet of its best-ranked match.
 
         A message with a picture attached is stored with a marker holding the picture's file path in front of what
         was typed. That path is searchable, but it is not something to show, so for those messages the snippet is
         cut from the typed words alone, and a message that matched only through its path offers no snippet.
         """
-        best: dict[str, str] = {}
+        best: dict[str, tuple[int, str]] = {}
         rows = self._db.conn.execute(
-            "SELECT m.session_id AS session_id, m.content AS content,"
+            "SELECT m.id AS message_id, m.session_id AS session_id, m.content AS content,"
             " snippet(messages_fts, 0, char(2), char(3), '...', 16) AS snippet"
             " FROM messages_fts JOIN messages m ON m.id = messages_fts.rowid"
             " WHERE messages_fts MATCH :fts AND m.role != 'tool'"
@@ -476,9 +480,9 @@ class ChatRepository:
                 continue  # rows come best first: keep the first usable one per chat
             picture, words = parse_image_marker(row["content"])
             if picture is None:
-                best[row["session_id"]] = row["snippet"]
+                best[row["session_id"]] = (row["message_id"], row["snippet"])
             elif (own := snippet_from_text(words, typed)) is not None:
-                best[row["session_id"]] = own
+                best[row["session_id"]] = (row["message_id"], own)
         return best
 
 

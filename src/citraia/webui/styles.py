@@ -83,6 +83,10 @@ body.body--dark {
 .lr-command { padding: 3px 6px; border-radius: 4px; }
 .lr-command:hover { background: rgba(127, 127, 127, 0.15); }
 .lr-mark { background: rgba(255, 193, 7, 0.35); color: inherit; border-radius: 2px; padding: 0 1px; }
+/* the words a search found, marked inside the message it scrolled to; the message itself glows for a moment */
+::highlight(lr-search) { background-color: rgba(255, 193, 7, 0.55); color: inherit; }
+.lr-found { animation: lr-found 2.5s ease-out; }
+@keyframes lr-found { 0% { background: rgba(255, 193, 7, 0.35); } 100% { background: transparent; } }
 /* The direct children of a dialog form's scrolling body keep their natural height (see edit_job). */
 .lr-form-body > * { flex-shrink: 0; }
 .lr-one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -333,3 +337,53 @@ window.lrScrollDown = function (force) {
 })();
 </script>
 """.replace("__BRAND__", wordmark_html(22))  # the logo and name in the "has stopped" cover
+
+
+# Scrolling to the message a search found, and marking the typed words inside it. The words are marked with the
+# browser's own highlight feature (``CSS.highlights``), which paints over text without changing the page, so a bubble
+# that is redrawn does not lose or break it. Where the browser lacks it, the message still scrolls into view and glows.
+SEARCH_JS = r"""
+<script>
+window.lrClearHighlight = function () {
+    if (window.CSS && CSS.highlights) CSS.highlights.delete('lr-search');
+};
+window.lrHighlight = function (root, words) {
+    window.lrClearHighlight();
+    if (!root || !words || !words.length || !window.CSS || !CSS.highlights || typeof Highlight === 'undefined') return;
+    const escaped = words.filter(Boolean).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+    if (!escaped.length) return;
+    // A search matches the beginnings of words ("hik" finds "hiking"), so the typed part is marked where a word starts.
+    const pattern = new RegExp('(?<![\\p{L}\\p{N}])(?:' + escaped.join('|') + ')', 'giu');
+    const ranges = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        pattern.lastIndex = 0;
+        let found;
+        while ((found = pattern.exec(node.data)) !== null) {
+            const range = new Range();
+            range.setStart(node, found.index);
+            range.setEnd(node, found.index + found[0].length);
+            ranges.push(range);
+            if (found[0].length === 0) pattern.lastIndex++;
+        }
+    }
+    if (ranges.length) CSS.highlights.set('lr-search', new Highlight(...ranges));
+};
+// The message may not be on screen yet (the page draws it as the chat opens), so look a few times.
+window.lrJumpTo = function (id, words, tries) {
+    tries = tries || 0;
+    const element = document.querySelector('.lr-m-' + id);
+    if (!element) {
+        if (tries < 20) setTimeout(function () { window.lrJumpTo(id, words, tries + 1); }, 100);
+        else window.lrScrollDown(true);
+        return;
+    }
+    element.scrollIntoView({ block: 'center' });
+    element.classList.remove('lr-found');
+    void element.offsetWidth;  // lets the glow start again if it was just playing
+    element.classList.add('lr-found');
+    setTimeout(function () { element.classList.remove('lr-found'); }, 2600);
+    window.lrHighlight(element, words);
+};
+</script>
+"""

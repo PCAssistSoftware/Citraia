@@ -82,17 +82,20 @@ class ChatList:
         on_open: Callable[[ChatSession], None],
         on_changed: Callable[[], None],
         on_deleted: Callable[[str], None],
+        on_open_match: Callable[[ChatSession, int, str], None] | None = None,
     ) -> None:
         self._repo = context.repo
         self._current_id = current_id
         self._on_new = on_new
         self._on_open = on_open
+        self._on_open_match = on_open_match  # open a chat at the message a search found (chat, message id, search text)
         self._on_changed = on_changed  # a chat was renamed, filed or tagged
         self._on_deleted = on_deleted
         self._query = ""
         self._snippets: dict[
             str, str
         ] = {}  # chat id -> a piece of its best matching message (while searching)
+        self._matches: dict[str, int] = {}  # chat id -> that message's id
 
     def build(self) -> None:
         new_chat = ui.button("New chat", icon="add", on_click=self._on_new)
@@ -101,6 +104,14 @@ class ChatList:
         search.classes("w-full").mark("search")
         search.on_value_change(self._search_changed)
         self.render()
+
+    def _open(self, chat: ChatSession) -> None:
+        """A chat was clicked: open it at the message a search found in it, or from the start of its list."""
+        message_id = self._matches.get(chat.id)
+        if self._query and message_id and self._on_open_match is not None:
+            self._on_open_match(chat, message_id, self._query)
+        else:
+            self._on_open(chat)
 
     def _search_changed(self, event) -> None:
         self._query = (event.value or "").strip()
@@ -113,9 +124,11 @@ class ChatList:
             hits = self._repo.search_hits(self._query)[:LIST_LIMIT]
             sessions = [hit.session for hit in hits]
             self._snippets = {hit.session.id: hit.snippet for hit in hits if hit.snippet}
+            self._matches = {hit.session.id: hit.message_id for hit in hits if hit.message_id}
         else:
             sessions = self._repo.list_sessions(limit=LIST_LIMIT)
             self._snippets = {}
+            self._matches = {}
         if not sessions and searching:
             ui.label("No chats found.").classes("text-caption lr-muted q-pa-sm")
             return
@@ -168,7 +181,7 @@ class ChatList:
     def _chat_item(self, chat: ChatSession) -> None:
         selected = chat.id == self._current_id()
         with (
-            ui.item(on_click=lambda c=chat: self._on_open(c))
+            ui.item(on_click=lambda c=chat: self._open(c))
             .props("clickable" + (" active" if selected else ""))
             .mark("chat-item")
         ):

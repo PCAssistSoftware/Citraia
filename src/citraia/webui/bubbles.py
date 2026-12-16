@@ -130,10 +130,15 @@ def view_for(text: str, attachment: Attachment | None) -> UserView:
     return UserView(text, file_name=attachment.name, file_text=attachment.text)
 
 
-def add_user_message(text: str, created_at: datetime, view: UserView | None = None) -> None:
+def add_user_message(
+    text: str, created_at: datetime, view: UserView | None = None, message_id: int | None = None
+) -> None:
     """Your message: a blue bubble on the right, with its picture or document above the text when there is one."""
     view = view or UserView(text)
-    with ui.chat_message(name="You", stamp=format_time(created_at), sent=True).classes("w-full"):
+    with ui.chat_message(name="You", stamp=format_time(created_at), sent=True).classes(
+        "w-full"
+        + (f" lr-m-{message_id}" if message_id else "")  # the page can scroll to it by this class
+    ):
         with ui.column().classes("gap-1").props(f'title="{format_full_time(created_at)}"'):
             if view.image_url:
                 ui.image(view.image_url).classes("rounded-borders").style("max-width: 16rem")
@@ -469,6 +474,10 @@ class AssistantBubble:
         self._paint()
 
     # --- stored replies ------------------------------------------------------------------------------------
+
+    def mark_message(self, message_id: int) -> None:
+        """Note that this bubble shows that stored message, so a search can scroll to it (see ``lrJumpTo``)."""
+        self.root.classes(add=f"lr-m-{message_id}")
 
     def show_stored(self, message: StoredMessage) -> None:
         """Add one stored assistant message to this bubble (call again for the next one of the same reply)."""
