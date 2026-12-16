@@ -287,6 +287,7 @@ class SpeechSettings(BaseModel):
     voice_model: str = ""
     voice: str = "bf_emma"
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    pitch: float = Field(default=0.0, ge=-6.0, le=12.0)  # semitones; 0 is the voice as it is
 
 
 class ModulesSettings(BaseModel):

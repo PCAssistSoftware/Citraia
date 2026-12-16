@@ -91,8 +91,19 @@ VOICES: dict[str, str] = {
 
 # Longest text sent to the speaker in one go; a reply is spoken a sentence or two at a time, far below this.
 MAX_SPEAK_CHARS = 2000
+MIN_SPEED, MAX_SPEED = 0.5, 2.0  # what the voice model accepts
+MIN_PITCH, MAX_PITCH = -6.0, 12.0  # semitones
 
 NO_VOICE_MODEL = "Lemonade has no text-to-speech model downloaded. Download kokoro-v1 in Lemonade, then try again."
+
+
+def playback_rate(semitones: float) -> float:
+    """How much faster the browser plays a recording to raise its pitch by ``semitones`` (2 to the power n/12).
+
+    Playing a recording faster raises its pitch and shortens it, so the voice is asked to speak that much more
+    slowly first (see ``SpeechModule.speak``): the two cancel out and only the pitch changes.
+    """
+    return 2.0 ** (max(MIN_PITCH, min(MAX_PITCH, semitones)) / 12.0)
 
 
 class SpeechError(Exception):
@@ -146,17 +157,38 @@ class SpeechModule(Module):
             raise SpeechError(NO_VOICE_MODEL)
         return found
 
-    async def speak(self, text: str) -> bytes:
-        """An MP3 recording of ``text`` read aloud with the chosen voice, or a ``SpeechError`` saying what went wrong."""
+    def rate_for(self, pitch: float | None = None) -> float:
+        """The playback rate that gives the pitch (the one in Settings when none is given)."""
+        return playback_rate(self.settings.modules.speech.pitch if pitch is None else pitch)
+
+    async def speak(
+        self,
+        text: str,
+        *,
+        voice: str | None = None,
+        speed: float | None = None,
+        pitch: float | None = None,
+        model: str | None = None,
+    ) -> bytes:
+        """An MP3 recording of ``text`` read aloud, or a ``SpeechError`` saying what went wrong.
+
+        The voice, speed, pitch and model are the ones in Settings unless given (the Try this voice button gives the
+        form's values before they are saved). The recording is made ``rate_for(pitch)`` times slower than the speed
+        asked for, because the browser plays it that much faster to raise the pitch.
+        """
         text = text.strip()
         if not text:
             raise SpeechError("There is nothing to read.")
         if len(text) > MAX_SPEAK_CHARS:
             raise SpeechError("That is too much to read in one piece.")
         config = self.settings.modules.speech
-        model = await self.voice_model()
+        model = model or await self.voice_model()
+        wanted = config.speed if speed is None else speed
+        slowed = max(MIN_SPEED, min(MAX_SPEED, wanted / self.rate_for(pitch)))
         try:
-            return await self._client.speak(text, model, voice=config.voice, speed=config.speed)
+            return await self._client.speak(
+                text, model, voice=config.voice if voice is None else voice, speed=slowed
+            )
         except LemonadeError as error:
             raise SpeechError(str(error)) from error
 

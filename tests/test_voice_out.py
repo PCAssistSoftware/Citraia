@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -16,12 +18,20 @@ from citraia.lemonade import LemonadeClient, TextDelta
 from citraia.lemonade.client import LemonadeError
 from citraia.lemonade.models import ModelInfo
 from citraia.modules import SpeechModule
-from citraia.modules.speech import MAX_SPEAK_CHARS, NO_VOICE_MODEL, VOICES, SpeechError
+from citraia.modules.speech import (
+    MAX_SPEAK_CHARS,
+    NO_VOICE_MODEL,
+    VOICES,
+    SpeechError,
+    playback_rate,
+)
 from citraia.webui.avatar import TALK_AFTER_SECONDS, VOICE_WAIT_SECONDS
 from citraia.webui.context import set_context
 from citraia.webui.voice_out import (
     MAX_CHARS,
+    RATE_HEADER,
     ROUTE,
+    SAMPLE_TEXT,
     ReadAloud,
     SpeechStream,
     clean_for_speech,
@@ -244,6 +254,34 @@ async def test_a_lemonade_failure_reaches_the_person_as_a_speech_error():
         await module_with(client).speak("Hi.")
 
 
+async def test_a_raised_pitch_is_asked_for_slower_so_only_the_pitch_changes():
+    settings = Settings()
+    settings.modules.speech.pitch = 12.0  # an octave: the browser plays it twice as fast
+    client = FakeVoiceClient([KOKORO])
+    await module_with(client, settings).speak("Hi.")
+    assert client.calls[0][3] == 0.5
+    assert playback_rate(12.0) == 2.0 and playback_rate(0.0) == 1.0
+    assert playback_rate(100.0) == 2.0 and playback_rate(-100.0) == playback_rate(-6.0)
+
+
+async def test_values_given_in_the_call_replace_the_saved_ones():
+    settings = Settings()
+    settings.modules.speech.speed = 1.2
+    client = FakeVoiceClient([KOKORO])
+    await module_with(client, settings).speak(
+        "Hi.", voice="am_adam", speed=1.5, pitch=0.0, model="Other-TTS"
+    )
+    assert client.calls == [("Hi.", "Other-TTS", "am_adam", 1.5)]
+
+
+async def test_the_asked_speed_stays_inside_what_the_voice_model_accepts():
+    client = FakeVoiceClient([KOKORO])
+    module = module_with(client)
+    await module.speak("Hi.", speed=2.0, pitch=-6.0)  # 2.0 / 0.707 is too fast: clamped
+    await module.speak("Hi.", speed=0.5, pitch=12.0)  # 0.5 / 2 is too slow: clamped
+    assert [call[3] for call in client.calls] == [2.0, 0.5]
+
+
 def test_every_offered_voice_is_named_for_the_settings_list():
     assert "bf_emma" in VOICES and all(label for label in VOICES.values())
     assert Settings().modules.speech.voice in VOICES
@@ -419,6 +457,38 @@ async def test_the_route_turns_text_into_an_mp3(user: User, voice_web):
     assert lemonade.spoken == [("Hello there.", "kokoro-v1", "bf_emma", 1.0)]
 
 
+async def test_the_route_tells_the_player_how_fast_to_play_for_the_pitch(user: User, voice_web):
+    context, lemonade = voice_web
+    await user.open("/")
+
+    normal = await user.http_client.post(ROUTE, json={"text": "Hi."})
+    assert float(normal.headers[RATE_HEADER]) == 1.0
+    context.settings.modules.speech.pitch = 12.0
+    saved = await user.http_client.post(ROUTE, json={"text": "Hi."})
+    assert float(saved.headers[RATE_HEADER]) == 2.0
+    assert lemonade.spoken[-1][3] == 0.5  # asked half as fast
+    # The Try this voice button sends the form's values, which win over the saved ones.
+    asked = await user.http_client.post(
+        ROUTE,
+        json={"text": "Hi.", "voice": "am_adam", "speed": 1.4, "pitch": 0, "model": "kokoro-v1"},
+    )
+    assert float(asked.headers[RATE_HEADER]) == 1.0
+    assert lemonade.spoken[-1] == ("Hi.", "kokoro-v1", "am_adam", 1.4)
+
+
+async def test_numbers_that_are_not_numbers_are_refused_and_big_ones_are_kept_in_range(
+    user: User, voice_web
+):
+    _, lemonade = voice_web
+    await user.open("/")
+    bad = await user.http_client.post(ROUTE, json={"text": "Hi.", "pitch": "high"})
+    assert bad.status_code == 400
+    big = await user.http_client.post(ROUTE, json={"text": "Hi.", "pitch": 99, "speed": 99})
+    assert big.status_code == 200
+    assert float(big.headers[RATE_HEADER]) == 2.0  # 99 semitones is kept to 12
+    assert lemonade.spoken[-1][3] == 1.0  # speed 2 (kept to the top) over a rate of 2
+
+
 async def test_the_route_reports_problems_in_words(user: User, voice_web):
     context, lemonade = voice_web
     await user.open("/")
@@ -501,3 +571,40 @@ async def test_the_voice_settings_are_saved(user: User, voice_web):
     assert speech.speed == 1.5
     saved = json.loads(must(context.settings_file).read_text(encoding="utf-8"))
     assert saved["modules"]["speech"]["read_aloud"] is True
+
+
+async def test_the_pitch_is_saved(user: User, voice_web):
+    context, _ = voice_web
+    await open_section(user, "speech")
+    user.find(marker="speech-pitch").clear().type("4.5")
+    await save(user)
+    assert context.settings.modules.speech.pitch == 4.5
+
+
+async def test_try_this_voice_says_the_sample_with_the_forms_values(user: User, voice_web):
+    await user.open("/")
+    asked: list[str] = []
+
+    def answer(match: re.Match[str]) -> str:
+        asked.append(match.group(0))
+        return ""  # the player's answer: heard, nothing went wrong
+
+    user.javascript_rules[re.compile(r"lrVoice\.sample.*")] = answer
+    await open_section(user, "speech")
+    user.find(marker="speech-pitch").clear().type("3")
+    user.find(marker="speech-try-voice").click()
+    await asyncio.sleep(0.3)  # lets the click handler finish
+
+    assert len(asked) == 1
+    script = asked[0]
+    assert json.dumps(SAMPLE_TEXT) in script
+    options = json.loads(script[script.index(", {") + 2 : -1])
+    assert options["pitch"] == 3 and options["voice"] == "bf_emma" and options["speed"] == 1.0
+
+
+async def test_a_problem_the_player_reports_is_shown(user: User, voice_web):
+    await user.open("/")
+    user.javascript_rules[re.compile(r"lrVoice\.sample.*")] = lambda _: "Lemonade could not speak."
+    await open_section(user, "speech")
+    user.find(marker="speech-try-voice").click()
+    await user.should_see("Lemonade could not speak.")

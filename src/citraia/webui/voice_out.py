@@ -30,12 +30,21 @@ from nicegui import app, ui
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from citraia.modules.speech import MAX_SPEAK_CHARS, SpeechError
+from citraia.modules.speech import (
+    MAX_PITCH,
+    MAX_SPEAK_CHARS,
+    MAX_SPEED,
+    MIN_PITCH,
+    MIN_SPEED,
+    SpeechError,
+)
 from citraia.webui.dictation import speech_module
 
 log = logging.getLogger(__name__)
 
 ROUTE = "/api/speak"
+RATE_HEADER = "X-Voice-Rate"  # how much faster than recorded the browser plays a piece (the pitch)
+SAMPLE_TEXT = "Hello, I am Citraia. This is how I sound."
 # A piece is not sent to the speaker until it has this many characters (a whole reply of one-word sentences would
 # otherwise be a hundred requests), except the first, which is spoken as soon as it makes a sentence so the voice starts
 # quickly.
@@ -238,14 +247,15 @@ window.lrVoice = (function () {
     function fetchPiece(r, text) {
         return fetch(ROUTE, {
             method: 'POST', credentials: 'same-origin', signal: r.abort.signal,
-            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }),
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, r.opts, { text: text })),
         }).then(async function (response) {
             if (response.redirected) throw new Error('Your sign-in has ended. Reload the page.');
             if (!response.ok) {
                 const data = await response.json().catch(function () { return {}; });
                 throw new Error(data.error || ('HTTP ' + response.status));
             }
-            return context().decodeAudioData(await response.arrayBuffer());
+            const rate = Math.max(0.25, Math.min(4, parseFloat(response.headers.get('__RATE__')) || 1));
+            return { buffer: await context().decodeAudioData(await response.arrayBuffer()), rate: rate };
         });
     }
     // Starts the requests for the pieces about to be played (not all of a long text at once).
@@ -259,6 +269,7 @@ window.lrVoice = (function () {
         r.over = true;
         if (run === r) { run = null; stopMeter(); }
         emit('end', r.id);
+        if (r.done) r.done(r.message);
     }
     function maybeEnd(r) {
         if (r.pumped && r.playing === 0) finishRun(r);
@@ -266,6 +277,7 @@ window.lrVoice = (function () {
     function fail(r, message) {
         if (r.over) return;
         r.dead = true;
+        r.message = message;
         try { r.abort.abort(); } catch (e) {}
         r.sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
         emit('error', r.id, message);
@@ -276,8 +288,8 @@ window.lrVoice = (function () {
             if (r.next < r.texts.length) {
                 prefetch(r);
                 const index = r.next++;
-                let buffer;
-                try { buffer = await r.fetches[index]; } catch (e) {
+                let got;
+                try { got = await r.fetches[index]; } catch (e) {
                     if (!r.dead) fail(r, (e && e.message) || 'The voice could not be reached.');
                     return;
                 }
@@ -285,12 +297,14 @@ window.lrVoice = (function () {
                 const c = context();
                 if (c.state === 'suspended') { try { await c.resume(); } catch (e) {} }
                 if (c.state === 'suspended') { fail(r, 'The browser is not allowing sound yet. Click anywhere on the page and try again.'); return; }
+                const buffer = got.buffer;
                 const source = c.createBufferSource();
                 source.buffer = buffer;
+                source.playbackRate.value = got.rate;
                 source.connect(analyser);
                 const at = Math.max(c.currentTime + 0.03, r.playAt);
                 source.start(at);
-                r.playAt = at + buffer.duration;
+                r.playAt = at + buffer.duration / got.rate;
                 r.sources.push(source);
                 r.playing++;
                 source.onended = function () { r.playing--; maybeEnd(r); };
@@ -308,10 +322,12 @@ window.lrVoice = (function () {
 
     const self = {
         // Begin a new reading (anything being read is stopped first).
-        start: function (id) {
+        // ``opts`` (voice, speed, pitch, model) are sent with every piece in place of the saved settings.
+        start: function (id, opts) {
             self.stop();
             const r = { id: id, texts: [], fetches: [], next: 0, closed: false, dead: false, over: false, started: false,
-                        pumped: false, playing: 0, playAt: 0, sources: [], abort: new AbortController(), wake: null };
+                        pumped: false, playing: 0, playAt: 0, sources: [], abort: new AbortController(), wake: null,
+                        opts: opts || {}, message: '', done: null };
             run = r;
             pump(r);
         },
@@ -330,6 +346,16 @@ window.lrVoice = (function () {
             r.closed = true;
             wake(r);
         },
+        // Says one short text with the given options; the promise gives '' when it was heard, else what went wrong.
+        sample: function (text, opts) {
+            return new Promise(function (resolve) {
+                const id = 'sample-' + Date.now();
+                self.start(id, opts);
+                run.done = resolve;
+                self.add(id, text);
+                self.close(id);
+            });
+        },
         stop: function () {
             const r = run;
             if (!r) return;
@@ -343,7 +369,7 @@ window.lrVoice = (function () {
     return self;
 })();
 </script>
-""".replace("__ROUTE__", ROUTE)
+""".replace("__ROUTE__", ROUTE).replace("__RATE__", RATE_HEADER)
 
 RunJs = Callable[[str], Any]
 
@@ -416,6 +442,23 @@ class ReadAloud:
         self._on_change(kind, voice_id)
 
 
+def _overrides(body: dict[str, Any]) -> dict[str, Any]:
+    """The voice, model, speed and pitch a request asks for in place of the saved ones (numbers are kept in range)."""
+    found: dict[str, Any] = {}
+    for key in ("voice", "model"):
+        if body.get(key):
+            found[key] = str(body[key])[:100]
+    for key, low, high in (("speed", MIN_SPEED, MAX_SPEED), ("pitch", MIN_PITCH, MAX_PITCH)):
+        if body.get(key) not in (None, ""):
+            found[key] = max(low, min(high, float(body[key])))
+    return found
+
+
+def sample_js(options: dict[str, Any]) -> str:
+    """The script that says the sample sentence with the voice, speed, pitch and model of the Settings form."""
+    return f"lrVoice.sample({json.dumps(SAMPLE_TEXT)}, {json.dumps(options)})"
+
+
 def serve_speak() -> None:
     """Add the ``/api/speak`` route: ``{"text": ...}`` in, an MP3 recording out (called once when the app starts)."""
 
@@ -429,20 +472,22 @@ def serve_speak() -> None:
         try:
             body = await request.json()
             text = str(body.get("text", "")) if isinstance(body, dict) else ""
-        except ValueError:
+            overrides = _overrides(body if isinstance(body, dict) else {})
+        except (ValueError, TypeError):
             return JSONResponse({"error": "That was not a request to speak."}, status_code=400)
         if len(text) > MAX_SPEAK_CHARS:
             return JSONResponse(
                 {"error": "That is too much to read in one piece."}, status_code=413
             )
         try:
-            audio = await speech.speak(text)
+            audio = await speech.speak(text, **overrides)
         except SpeechError as error:
             return JSONResponse({"error": str(error)}, status_code=422)
         except Exception:  # a failed reading must never take the page down
             log.exception("Reading aloud failed")
             return JSONResponse({"error": "Reading aloud failed (see the log)."}, status_code=500)
-        return Response(audio, media_type="audio/mpeg")
+        rate = speech.rate_for(overrides.get("pitch"))
+        return Response(audio, media_type="audio/mpeg", headers={RATE_HEADER: f"{rate:.4f}"})
 
 
 def reading_enabled() -> bool:

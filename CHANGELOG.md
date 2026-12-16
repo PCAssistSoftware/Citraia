@@ -2,6 +2,13 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.47 - 16-12-2026
+
+### Added
+
+- **Try this voice.** Settings > Speech has a new button beside the voice choices. It says a short sentence with the voice, speed, pitch and model currently in the form, so you can compare voices before you save anything.
+- **Voice pitch.** A new pitch setting, in semitones (12 is an octave, 0 is the voice as it is), makes the voice higher or lower without changing how fast it speaks. A few semitones up gives a smaller, lighter voice; down gives a deeper one. It applies to answers read aloud and to Try this voice.
+
 ## 0.3.46 - 16-12-2026
 
 ### Added

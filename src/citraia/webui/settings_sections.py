@@ -37,6 +37,7 @@ from citraia.modules.memory import MemoryModule
 from citraia.modules.speech import VOICES
 from citraia.webui.avatar import FIGURES, POSITIONS, STYLES
 from citraia.webui.memories_dialog import build_memories
+from citraia.webui.voice_out import sample_js
 
 Applier = Callable[[], str | None]
 
@@ -660,11 +661,51 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
         .classes("w-full")
         .mark("speech-speed")
     )
+    pitch = (
+        ui.number(
+            "Pitch (semitones, 0 is normal)",
+            value=config_.pitch,
+            min=-6,
+            max=12,
+            step=0.5,
+            precision=1,
+        )
+        .props("outlined dense")
+        .classes("w-full")
+        .mark("speech-pitch")
+    )
+
+    async def try_voice() -> None:
+        # The values in the form, before they are saved.
+        options = {
+            "voice": voice.value or "",
+            "model": voice_model.value or "",
+            "speed": speed.value or 1.0,
+            "pitch": pitch.value or 0.0,
+        }
+        try_button.props(add="loading")
+        try:
+            problem = await ui.run_javascript(sample_js(options), timeout=90)
+        except TimeoutError:
+            problem = "The voice took too long to answer."
+        finally:
+            try_button.props(remove="loading")
+        if problem:
+            ui.notify(
+                str(problem), type="warning", multi_line=True, close_button="✕", timeout=15000
+            )
+
+    try_button = ui.button("Try this voice", icon="volume_up", on_click=try_voice).props(
+        "outline no-caps"
+    )
+    try_button.mark("speech-try-voice")
     _note(
         "Every answer has a speaker button that reads it aloud. With the switch on, each reply is read as it arrives: "
         "the first sentence is spoken while the model is still writing the rest, and the avatar's mouth follows the "
         "voice. Code, tables and web addresses are skipped. The voice is made by a text-to-speech model on your own "
-        "Lemonade Server (kokoro-v1), and the sound goes to this browser."
+        "Lemonade Server (kokoro-v1), and the sound goes to this browser. Pitch raises or lowers the voice in "
+        "semitones (12 is an octave) without changing how fast it speaks: a few semitones up gives a smaller, "
+        "lighter voice. Try this voice says a short sentence with what is in the form, before you save."
     )
     if not models.speech_out:
         _note(
@@ -681,6 +722,7 @@ def build_speech(settings: Settings, models: ModelChoices, module: Module | None
         config_.voice = voice.value or ""
         if speed.value:
             config_.speed = max(0.5, min(2.0, float(speed.value)))
+        config_.pitch = max(-6.0, min(12.0, float(pitch.value or 0.0)))
         return None
 
     return apply
