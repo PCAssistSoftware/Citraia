@@ -416,7 +416,7 @@ class ChatPage:
             self.command_row = ui.column().classes("w-full gap-0 q-px-md q-pt-xs lr-commands")
             self.command_row.set_visibility(False)
             self.command_row.mark("command-suggestions")
-            with ui.row().classes("w-full items-end no-wrap q-px-sm q-pt-xs"):
+            with ui.row().classes("w-full items-end no-wrap q-px-sm q-pt-xs lr-composer"):
                 # Saved prompts: a searchable list that puts the chosen prompt's text in the message box.
                 self.prompts_button = ui.button(icon="bookmarks")
                 self.prompts_button.props("flat round dense").tooltip("Saved prompts").mark(
@@ -468,7 +468,7 @@ class ChatPage:
                 self.input = (
                     ui.textarea(placeholder="Type a message, or / for commands...")
                     .props("outlined dense autogrow input-style='max-height: 12rem'")
-                    .classes("flex-grow")
+                    .classes("flex-grow lr-composer-input")
                     .mark("message-input")
                 )
                 # Enter sends; Shift+Enter (and the other modifier keys) still insert a new line.
@@ -476,7 +476,9 @@ class ChatPage:
                 self.input.on("keydown", lambda: self.avatar.brain.typing(), throttle=1.0)
                 self.input.on_value_change(self._show_command_suggestions)
                 self.send_button = ui.button(icon="arrow_upward", on_click=self._send_clicked)
-                self.send_button.props("round color=primary").mark("send")
+                self.send_button.props("round color=primary").classes("lr-composer-send").mark(
+                    "send"
+                )
                 with self.send_button:  # one tooltip whose words change, never a new one per reply
                     self.send_tip = ui.tooltip("Send (Enter)").mark("send-tip")
                 # How full the model's memory is: a ring beside the Send button with the percentage inside. Hover

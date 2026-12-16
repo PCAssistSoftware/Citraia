@@ -173,6 +173,14 @@ body.lr-stopped .nicegui-error-popup { display: none !important; }
 .lr-log-msg { overflow-wrap: anywhere; white-space: pre-wrap; }
 .lr-log-day { padding: 5px 8px 2px; font-family: Roboto, sans-serif; font-size: 0.72rem; font-weight: 600; color: var(--lr-muted); border-top: 1px dashed rgba(127, 127, 127, 0.4); }
 
+/* on a phone the message box takes the whole width and the buttons sit in a row under it, so the box is not squeezed
+   to a strip by the saved prompts, microphone, attach, send and context buttons */
+@media (max-width: 599px) {
+  .lr-composer { flex-wrap: wrap !important; row-gap: 4px; }
+  .lr-composer .lr-composer-input { order: -1; flex: 1 0 100%; }
+  .lr-composer .lr-composer-send { margin-left: auto; }
+}
+
 /* the navigation down the left of the Settings dialog */
 .lr-settings-nav { border-right: 1px solid rgba(127, 127, 127, 0.25); min-width: 3.2rem; }
 @media (min-width: 600px) { .lr-settings-nav { width: 14rem; } }

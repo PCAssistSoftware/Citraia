@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.54 - 16-12-2026
+
+### Fixed
+
+- **The message box was squeezed to a narrow strip on a phone.** The saved prompts and microphone buttons beside it left the box about a third of its width, so the hint wrapped over three lines and was cut off. On a narrow screen the box now takes the whole width and the buttons (saved prompts, microphone, attach, send and the context ring) sit in a row under it. Wider screens are unchanged.
+
 ## 0.3.53 - 16-12-2026
 
 ### Added
