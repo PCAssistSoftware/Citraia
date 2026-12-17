@@ -213,6 +213,7 @@ These work with `citraia-web` (the web app) and `citraia` (the terminal chat). F
 
 - Streaming replies with a collapsible **thinking** panel for models that reason (it can open by default if you prefer), Markdown with tables and code, a Copy button, and a Stop button
 - **Type while the assistant is working**: press Enter and your message waits in a strip above the box (with a cross to take it back). If the assistant is using tools, it is given your message at its next step and told to adjust; otherwise it is sent as soon as the reply ends
+- **Interrupt**: when you have typed (or queued) a message while a reply is running, a lightning-bolt button appears beside Stop. It stops the reply, keeps what was already written (marked as interrupted) and any tool results, and sends your message straight away, telling the model that it arrived while it was still working
 - A reply cut off at the **longest reply** limit (Settings > Assistant) gets a **Continue** button that asks the model to carry on from where it stopped
 - A tool call cut in half by a reply length limit (a long file being written, say) is not run, and the model is told why, so it can make the call shorter
 - A **model picker** grouped by type (Chat, Image, Embedding, Other), read live from Lemonade, with an info button for the model's details, the real launch arguments and whether it **fits in memory**, and a stopwatch while a

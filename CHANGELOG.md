@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.56 - 17-12-2026
+
+### Added
+
+- **An Interrupt button.** While a reply is running and you have typed or queued a message, a lightning-bolt button appears beside Stop. It stops the reply, keeps what was already written (marked "[Interrupted]") along with any finished tool results, and sends your message straight away. The model is told the message arrived while it was still working, so it can adjust rather than start again. Stop behaves as before.
+
 ## 0.3.55 - 17-12-2026
 
 ### Fixed

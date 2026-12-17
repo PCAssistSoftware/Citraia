@@ -178,6 +178,13 @@ class ChatPage:
             set()
         )  # model problems already shown on this page: each is said once
         self._task: asyncio.Task | None = None
+        self._replying = (
+            False  # a chat reply is running (not a picture being drawn), so it can be interrupted
+        )
+        self._interrupt_message: str | None = (
+            None  # what to send as soon as the interrupted reply has ended
+        )
+        self._sending_interruption = False
         self._continuable: AssistantBubble | None = (
             None  # the newest reply that has a Continue button
         )
@@ -475,6 +482,14 @@ class ChatPage:
                 self.input.on("keydown.enter.exact.prevent", self._enter_pressed)
                 self.input.on("keydown", lambda: self.avatar.brain.typing(), throttle=1.0)
                 self.input.on_value_change(self._show_command_suggestions)
+                self.input.on_value_change(self._update_interrupt_button)
+                self.interrupt_button = ui.button(icon="bolt", on_click=self._interrupt_clicked)
+                self.interrupt_button.props("round outline color=primary").classes(
+                    "lr-composer-interrupt"
+                ).mark("interrupt")
+                self.interrupt_button.set_visibility(False)
+                with self.interrupt_button:
+                    ui.tooltip("Interrupt: stop this reply and send your message now")
                 self.send_button = ui.button(icon="arrow_upward", on_click=self._send_clicked)
                 self.send_button.props("round color=primary").classes("lr-composer-send").mark(
                     "send"
@@ -1117,6 +1132,31 @@ class ChatPage:
                 f"Queued, goes to the assistant at its next step: {' / '.join(waiting)}"
             )
         self.queued_row.set_visibility(bool(waiting) or self._delivered_note is not None)
+        self._update_interrupt_button()
+
+    def _update_interrupt_button(self) -> None:
+        """Shown while a reply is running and there is something to interrupt it with: typed, or already queued."""
+        has_words = bool((self.input.value or "").strip() or self.conversation.pending_steering)
+        self.interrupt_button.set_visibility(self._replying and has_words)
+
+    async def _interrupt_clicked(self) -> None:
+        """Stop the reply, keeping what it has done, and send the new message (and any queued ones) straight away."""
+        if not self._replying or self._task is None or self._task.done():
+            return
+        text = (self.input.value or "").strip()
+        if text and (command := slash.parse(text)) is not None:  # a command does not stop anything
+            self.input.value = ""
+            await self._run_command(text, *command)
+            return
+        words = [*self.conversation.cancel_steering(), *([slash.unescape(text)] if text else [])]
+        if not words:
+            return
+        self._interrupt_message = "\n\n".join(words)
+        self.input.value = ""
+        self._delivered_note = None
+        self._render_queued()
+        self.conversation.interrupt()
+        self._task.cancel()
 
     async def _after_turn(self, completed: bool, text: str) -> None:
         """Deal with messages typed while the reply ran: show the ones the assistant was given, send the rest."""
@@ -1124,7 +1164,7 @@ class ChatPage:
         unsent = self.conversation.cancel_steering()
         self._delivered_note = None
         self._render_queued()
-        kept = completed or self._exchange_saved(text)
+        kept = completed or self.conversation.turn_kept
         if applied and kept:
             with self.messages:
                 now = datetime.now(UTC)
@@ -1132,6 +1172,9 @@ class ChatPage:
                     add_user_message(note, now, view_for(note, None))
         else:
             unsent = [*applied, *unsent]  # the turn did not keep them: nothing is lost
+        if self._interrupt_message is not None:
+            await self._send_interruption(completed, text, unsent)
+            return
         if not unsent:
             return
         draft = (self.input.value or "").strip()
@@ -1141,6 +1184,26 @@ class ChatPage:
             await self._send_clicked()  # goes through the usual checks (model, picture, drawing)
         else:  # stopped, failed or you are already typing: put it back for you to send when ready
             self.input.value = "\n\n".join([waiting, *([draft] if draft else [])])
+
+    async def _send_interruption(self, completed: bool, text: str, unsent: list[str]) -> None:
+        """Send what interrupted the last reply. If that reply was not kept at all, its question goes along again."""
+        interrupted, self._interrupt_message = not completed, self._interrupt_message
+        message = "\n\n".join([*unsent, self._interrupt_message or ""])
+        self._interrupt_message = None
+        kept = completed or self.conversation.turn_kept
+        if not kept:
+            message = f"{text}\n\n{message}"
+        draft = (self.input.value or "").strip()
+        if not kept and draft == text.strip():
+            draft = ""  # the reply failed as it was interrupted, which put the question back: it is in already
+        if draft:  # typed in the moment between: it goes too, rather than being lost
+            message = f"{message}\n\n{draft}"
+        self.input.value = f"/{message}" if message.startswith("/") else message
+        self._sending_interruption = interrupted and kept
+        try:
+            await self._send_clicked()  # goes through the usual checks (model, picture)
+        finally:
+            self._sending_interruption = False
 
     async def _send_clicked(self) -> None:
         """The send button doubles as the Stop button while a reply is streaming."""
@@ -1271,6 +1334,7 @@ class ChatPage:
         ui.run_javascript("lrScrollDown(true)")
         reading = self._reads_every_reply()
         stream = SpeechStream() if reading else None
+        interruption, self._sending_interruption = self._sending_interruption, False
         self.avatar.brain.voiced = reading
         if reading:
             self.voice.begin(bubble.voice_id)
@@ -1302,19 +1366,29 @@ class ChatPage:
             # Read afresh each time, so a change in Settings applies to the very next message.
             self.conversation.max_output_tokens = self.context.settings.assistant.max_reply_tokens
             with self.messages:
-                return await self.conversation.send(text, on_event, attachment=attachment)
+                return await self.conversation.send(
+                    text, on_event, attachment=attachment, interruption=interruption
+                )
 
+        self.conversation.turn_kept = False
         self._task = asyncio.create_task(run())
+        self._replying = True
+        self._update_interrupt_button()
         completed = False
         try:
             reply = await self._task
         except asyncio.CancelledError:
             if not self._task.cancelled():
                 raise  # the whole page is being torn down: let that happen
-            if not self._closed_during_turn("was stopped"):  # the Stop button: keep what arrived
-                bubble.mark_stopped()
+            if not self._closed_during_turn("was stopped"):  # Stop or Interrupt: keep what arrived
                 self.avatar.brain.turn_stopped()
-                if not self.conversation.is_saved or not self._exchange_saved(text):
+                if self._interrupt_message is not None:
+                    bubble.mark_interrupted(kept=self.conversation.turn_kept)
+                    if not self.conversation.turn_kept:
+                        self._restore_attachment(attachment)
+                else:
+                    bubble.mark_stopped()
+                if self._interrupt_message is None and not self.conversation.turn_kept:
                     self.input.value = (
                         text  # nothing was kept: put the message back so it can be re-sent
                     )
@@ -1351,6 +1425,9 @@ class ChatPage:
             completed = True
         finally:
             self._task = None
+            self._replying = False
+            if not self._gone():
+                self._update_interrupt_button()
             if reading and not completed:
                 self.voice.stop()  # stopped, failed or abandoned: nothing more will be said
             if not self._gone():
@@ -1448,11 +1525,6 @@ class ChatPage:
                 self.input.run_method("focus")
         if not self._gone():
             await self._after_turn(completed, prompt)
-
-    def _exchange_saved(self, text: str) -> bool:
-        """Was the message just sent written to the current chat? (A stopped reply is only kept if some answer arrived.)"""
-        history = self.conversation.history
-        return len(history) >= 2 and history[-2].get("role") == "user"
 
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy

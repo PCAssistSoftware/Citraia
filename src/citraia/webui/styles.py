@@ -179,6 +179,8 @@ body.lr-stopped .nicegui-error-popup { display: none !important; }
   .lr-composer { flex-wrap: wrap !important; row-gap: 4px; }
   .lr-composer .lr-composer-input { order: -1; flex: 1 0 100%; }
   .lr-composer .lr-composer-send { margin-left: auto; }
+  .lr-composer .lr-composer-interrupt:not(.hidden) { margin-left: auto; }
+  .lr-composer .lr-composer-interrupt:not(.hidden) ~ .lr-composer-send { margin-left: 0; }
 }
 
 /* the navigation down the left of the Settings dialog */

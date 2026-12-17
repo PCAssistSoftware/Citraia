@@ -461,6 +461,15 @@ class AssistantBubble:
             "Stopped." if self._text else "Stopped before any answer arrived. Nothing was saved."
         )
 
+    def mark_interrupted(self, kept: bool) -> None:
+        self._wrap_up()
+        if not kept:
+            self._note_text("Interrupted before it began: your two messages are sent together.")
+        else:
+            self._note_text(
+                "Interrupted." if self._text else "Interrupted before an answer was written."
+            )
+
     def show_error(self, message: str) -> None:
         self._wrap_up()
         self._note_text(message)

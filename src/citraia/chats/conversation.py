@@ -89,6 +89,32 @@ STEERING_PREFIX = (
     "Take it into account and adjust your plan if it changes what you should do:\n\n"
 )
 
+# What an interrupted reply leaves in the chat, and what stands in for a tool that was cut off while running.
+INTERRUPTED_MARK = "[Interrupted]"
+INTERRUPTED_EMPTY = "[Interrupted before an answer was written]"
+INTERRUPTED_RESULT = "Interrupted before it finished: the user sent a new message."
+
+
+def interrupted_text(partial: str) -> str:
+    """The half-written answer as it is kept: closed off if it stopped inside a code block, and marked."""
+    if not partial:
+        return INTERRUPTED_EMPTY
+    if partial.count("```") % 2:
+        partial += "\n```"
+    return f"{partial}\n\n{INTERRUPTED_MARK}"
+
+
+def with_prefix(content: Any, prefix: str) -> Any:
+    """``content`` with ``prefix`` in front: plain text, or the first text part of a message carrying a picture."""
+    if not isinstance(content, list):
+        return prefix + content
+    return [
+        {**part, "text": prefix + part["text"]}
+        if index == 0 and part.get("type") == "text"
+        else part
+        for index, part in enumerate(content)
+    ]
+
 
 @dataclass(frozen=True, slots=True)
 class ToolStarted:
@@ -402,6 +428,8 @@ class Conversation:
         self.enforce_plan = False
         self.plan_nudges = 0
         self._steering: list[str] = []
+        self.turn_kept = False  # whether the last message sent was saved (also when stopped)
+        self._interrupted = False
         self._applied_steering: list[str] = []
         # When on, every message is sent with the current date and time added (volatile text goes in the message, not the
         # system prompt, so the server's cache of the prompt stays valid). The front ends switch it on.
@@ -545,6 +573,7 @@ class Conversation:
         on_event: EventHandler | None = None,
         *,
         attachment: Attachment | None = None,
+        interruption: bool = False,
     ) -> Reply:
         """Send ``text`` (with an optional picture or document), call ``on_event`` for each event, and save the exchange.
 
@@ -556,7 +585,12 @@ class Conversation:
         (nothing is saved, and the same goes for any other error). If the task running this is cancelled
         (a Stop button), the part of the answer received so far is saved and ``CancelledError`` is
         raised again.
+
+        If ``interrupt()`` was called before the cancel, the whole turn so far is kept instead (finished tool work, the
+        half-written answer marked as interrupted), so the next message can carry on from it. Send that next message
+        with ``interruption=True`` and the model is told it arrived while it was still working.
         """
+        self.turn_kept, self._interrupted = False, False
         started = time.monotonic()  # for how long the whole exchange took
         await self._refresh_system_prompt()
         await self._compact_if_needed(on_event)
@@ -571,7 +605,10 @@ class Conversation:
 
         self._applied_steering = []
         turn_start = len(self.history)  # on failure, everything after this point is thrown away
-        self.history.append({"role": "user", "content": wire_content(text, attachment)})
+        content = wire_content(text, attachment)
+        if interruption:  # the saved message stays as typed; only the model sees the note
+            content = with_prefix(content, STEERING_PREFIX)
+        self.history.append({"role": "user", "content": content})
         pending = [self._p("user", stored_text(text, attachment))]
         round_stats: list[RequestStats] = []
         reasoning: list[str] = []
@@ -803,7 +840,14 @@ class Conversation:
                         on_event(SteeringApplied(steering_text))
         except asyncio.CancelledError:
             partial = "".join(answer).strip() if streaming else ""
-            if partial:
+            if self._interrupted:
+                self._keep_interrupted(
+                    pending,
+                    () if streaming else calls,
+                    partial,
+                    "".join(reasoning).strip() if streaming else "",
+                )
+            elif partial:
                 self._finish_turn(pending, partial, "".join(reasoning).strip() or None, None)
             else:
                 del self.history[turn_start:]
@@ -830,6 +874,25 @@ class Conversation:
         return reply
 
     # --- messages sent while a reply is being worked on -----------------------------------------------------
+
+    def interrupt(self) -> None:
+        """The reply about to be cancelled was interrupted by a new message: keep the turn so far (see ``send``)."""
+        self._interrupted = True
+
+    def _keep_interrupted(
+        self, pending: list[_Pending], calls: tuple[ToolCall, ...], partial: str, thinking: str
+    ) -> None:
+        """Save an interrupted turn. Every tool the model asked for must have a result, or the next request is refused."""
+        answered = {message.tool_call_id for message in pending if message.role == "tool"}
+        for call in calls:
+            if call.id not in answered:
+                self.history.append(
+                    {"role": "tool", "tool_call_id": call.id, "content": INTERRUPTED_RESULT}
+                )
+                pending.append(
+                    self._p("tool", INTERRUPTED_RESULT, tool_call_id=call.id, tool_failed=True)
+                )
+        self._finish_turn(pending, interrupted_text(partial), thinking or None, None)
 
     @property
     def pending_steering(self) -> tuple[str, ...]:
@@ -954,19 +1017,7 @@ class Conversation:
             prefix = (
                 f"(Background for the assistant, not part of the user's message:\n{background})\n\n"
             )
-            content = current["content"]
-            if isinstance(
-                content, list
-            ):  # a message with a picture: the background goes in front of its text part
-                content = [
-                    {**part, "text": prefix + part["text"]}
-                    if index == 0 and part.get("type") == "text"
-                    else part
-                    for index, part in enumerate(content)
-                ]
-            else:
-                content = prefix + content
-            messages[turn_start] = {**current, "content": content}
+            messages[turn_start] = {**current, "content": with_prefix(current["content"], prefix)}
         newest = max((i for i, m in enumerate(messages) if has_image(m)), default=-1)
         return [
             {**m, "content": text_of(m)} if has_image(m) and i != newest else m
@@ -1065,6 +1116,7 @@ class Conversation:
         stats: RequestStats | None,
     ) -> None:
         """Add the final assistant message to the turn and write the whole turn to the database."""
+        self.turn_kept = True
         pending.append(self._p("assistant", text, reasoning=reasoning, stats=stats))
         self.history.append({"role": "assistant", "content": text})
         if self.session is None:
