@@ -13,7 +13,7 @@ changes for summer time are handled), while everything *stored* is in UTC. That 
 do it: UTC for storage and comparison (no ambiguity), local time for what a person means.
 
 APScheduler's ``CronTrigger`` does the arithmetic and, in ``module.py``, also decides when jobs fire. This file
-puts the app's rules around it, and it exists because of two places where APScheduler 3.x does *not* behave like
+puts the app's rules around it, and it exists because of three places where APScheduler 3.x does *not* behave like
 the cron you know:
 
 * **Day-of-week numbers.** In classic cron ``0`` is Sunday and ``5`` is Friday. In APScheduler 3.x ``0`` is
@@ -23,6 +23,9 @@ the cron you know:
 * **Day-of-month together with day-of-week.** Classic cron runs when *either* matches ("the 1st, or any Monday");
   APScheduler runs only when *both* match. Rather than silently change what such an expression means, it is
   rejected with an explanation (two jobs say it clearly).
+* **The hour that happens twice.** When the clocks go back, APScheduler runs a time in the repeated hour twice, so a
+  daily 01:30 job would run twice that night. Classic cron runs a job with a fixed hour once, and so does
+  ``_ClockTrigger``. A job for every hour (``*``) still runs through both hours.
 
 Two further decisions of ours:
 
@@ -102,6 +105,26 @@ def _weekday_names(field: str) -> str:
     return ",".join([*names, *(_DAY_NAMES[day] for day in sorted(numbers))])
 
 
+def _happens_again(moment: datetime) -> bool:
+    """Whether this is the second time round for a clock time (the hour repeated when the clocks go back)."""
+    first, this = moment.replace(fold=0).utcoffset(), moment.utcoffset()
+    return first is not None and this is not None and first > this
+
+
+class _ClockTrigger(CronTrigger):
+    """A ``CronTrigger`` for a job with fixed hours: it does not fire again in a repeated hour."""
+
+    def get_next_fire_time(self, previous_fire_time, now):
+        found = super().get_next_fire_time(previous_fire_time, now)
+        if found is None or not _happens_again(found):
+            return found
+        # Carry on from the first clock time that happens only once.
+        after = found.replace(minute=0, second=0, microsecond=0, fold=0)
+        while after.utcoffset() != after.replace(fold=1).utcoffset():
+            after += timedelta(hours=1)
+        return super().get_next_fire_time(None, after)
+
+
 def trigger_for(expression: str) -> CronTrigger:
     """The APScheduler trigger for a (normalised) expression, in the computer's time zone."""
     minute, hour, day, month, weekday = expression.split()
@@ -110,8 +133,9 @@ def trigger_for(expression: str) -> CronTrigger:
             "Restricting both the day of the month and the day of the week is ambiguous (classic cron runs "
             "on either, but this scheduler would need both). Use one of them, or make two jobs."
         )
+    kind = CronTrigger if "*" in hour else _ClockTrigger
     try:
-        return CronTrigger(
+        return kind(
             minute=minute,
             hour=hour,
             day=day,

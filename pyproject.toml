@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "citraia"
-version = "0.3.54"
+version = "0.3.55"
 description = "Citraia - a local AI agent for Lemonade Server (Python edition)"
 readme = "README.md"
 license = "MIT"
@@ -51,6 +51,7 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.10",      # static type checking:  mypy src tests
     "pytest-cov>=5",   # test coverage:  pytest --cov=citraia
+    "hypothesis>=6",   # property-based tests: makes up inputs to try to break a stated rule
     "bandit[toml]>=1.7",  # security scan of our own code:  bandit -c pyproject.toml -r src
     "pip-audit>=2.7",  # looks the installed libraries up in the public vulnerability databases
     "truststore>=0.9",  # lets pip-audit use the operating system's certificates (needed behind some antivirus scanners)

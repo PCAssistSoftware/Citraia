@@ -209,7 +209,12 @@ class SpeechStream:
                 if buffer[line_start:].lstrip().startswith("|"):
                     continue  # inside a table row: wait for the end of the line
                 before = buffer[line_start : match.start() + 1]
-                if _ABBREVIATIONS.search(before) or re.fullmatch(r"\s*\d+[.)]", before):
+                if before.count("[") > before.count("]"):
+                    continue  # inside a link's words: cutting here would leave its address to be read out
+                unaddressed = re.sub(
+                    r"<[^>\n]+>|https?://\S+", "", before
+                )  # neither is ever read out
+                if _ABBREVIATIONS.search(before) or re.fullmatch(r"\s*\d+[.)]\s*", unaddressed):
                     continue  # "e.g." or the "1." of a numbered list does not end a sentence
             best = end
         return best

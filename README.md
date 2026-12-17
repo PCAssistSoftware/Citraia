@@ -337,6 +337,7 @@ ruff check . && ruff format . # lint and format
 mypy src tests                # check the type hints
 bandit -q -c pyproject.toml -r src   # security scan of the code
 python scripts/audit_dependencies.py # known vulnerabilities in the installed libraries
+python scripts/live_check.py  # check against your own Lemonade Server (loads nothing unless you add --load)
 powershell -ExecutionPolicy Bypass -File scripts\audit.ps1   # Windows: every check above in one go, results in audit-results/ and a zip
 uv lock --upgrade             # refresh uv.lock on purpose, then run the tests again
 ```

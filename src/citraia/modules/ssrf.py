@@ -117,7 +117,12 @@ class SafeFetcher:
                     ):  # cannot happen (a hop gives a page or a redirect); never assert in a safety check
                         raise FetchError("The page could not be read.")
                     return response_page
-                current = urljoin(current, redirect)
+                try:
+                    current = urljoin(current, redirect)
+                except ValueError as error:  # for example an unfinished "[" in the address
+                    raise FetchError(
+                        "The server redirected to an address that is not valid."
+                    ) from error
         raise FetchError(f"Too many redirects (over {self._max_redirects}).")
 
     async def _one_hop(
@@ -161,6 +166,11 @@ class SafeFetcher:
                 )
         except httpx.TimeoutException as error:
             raise FetchError(f"Timed out fetching '{host}'.") from error
+        except (
+            httpx.InvalidURL,
+            ValueError,
+        ) as error:  # the library reads a redirect's address itself
+            raise FetchError(f"'{host}' gave an address that is not valid: {error}") from error
         except httpx.HTTPError as error:
             raise FetchError(
                 f"Could not fetch '{host}': {type(error).__name__}: {error}"
@@ -173,7 +183,13 @@ class SafeFetcher:
 
 
 def _check_scheme(url: str):
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+        _ = (
+            parts.port
+        )  # read it now: a port that is not a number, or too big, only complains when asked for
+    except ValueError as error:
+        raise FetchError(f"'{url}' is not a valid web address: {error}.") from error
     if parts.scheme not in ("http", "https"):
         raise FetchError(f"Only http and https addresses are allowed, not '{parts.scheme or url}'.")
     if not parts.hostname:

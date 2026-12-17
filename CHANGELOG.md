@@ -2,6 +2,19 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.55 - 17-12-2026
+
+### Fixed
+
+- **A daily job could run twice on the night the clocks go back.** A job set for a time in the repeated hour (between 01:00 and 01:59 in the UK) ran once before the change and again after it. A job with fixed hours now runs once; a job for every hour or every few minutes still runs through both hours.
+- **A badly formed web address could give a crash instead of a reason.** When the address the assistant asked for, or the address a page redirected to, was not valid (an unfinished bracket, a port number that is too big), the web reader raised an internal error. It now says that the address is not valid.
+- **Read aloud could read out parts of a link or a list number.** While a reply was still arriving, a link whose words contain a full stop could be cut in half, so its address was treated as ordinary text; and a numbered item starting with a web address could have its number read on its own.
+
+### Added
+
+- **A live check against a real Lemonade Server:** `python scripts/live_check.py` asks your server for the things the app relies on (replies, tool calls, token counts, embeddings, speech both ways, live transcription, the server's own tools and log) and says what passed and what was skipped. It loads no model unless you ask with `--load`, and never replaces one that is loaded. Useful after a Lemonade update.
+- **Property-based tests** (the Hypothesis library, a developer tool): rules that must hold for any input, tried with made-up inputs on every test run. They found the three faults above.
+
 ## 0.3.54 - 16-12-2026
 
 ### Fixed
