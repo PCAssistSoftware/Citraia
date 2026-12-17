@@ -29,7 +29,7 @@ The six lemons and three cats to choose from (Settings > Interface), and what th
 | ![A PDF attached to a message](attachment-file.png) | ![A picture drawn by an image model](drawing.png) |
 | A document attached to a message: its text is read and sent along | A picture drawn by an image model, with Save and Copy buttons |
 | ![A follow-up message waiting while the assistant works](queued-message.png) | ![A reply being read aloud, with stop and pause buttons and the avatar speaking](read-aloud.png) |
-| Typing while the assistant works: the message waits in the strip above the box (the cross takes it back) and goes to the assistant at its next step | A reply being read aloud: the speaker button became stop and pause, and the avatar's mouth follows the voice |
+| Typing while the assistant works: the message waits in the strip above the box (the cross takes it back) and goes to the assistant at its next step, or the lightning-bolt button interrupts and sends it at once | A reply being read aloud: the speaker button became stop and pause, and the avatar's mouth follows the voice |
 
 ## Chats, folders and search
 

@@ -21,6 +21,7 @@ from citraia.modules.mcp.connection import RemoteTool
 from citraia.storage import Database
 from citraia.terminal.chatloop import ChatLoop
 from citraia.webui.context import set_context
+from citraia.webui.mcp_dialog import DIRECTORIES, TRUST_WARNING
 from citraia.webui.page import register_pages
 from tests.conftest import NullMemoryClient, open_section
 from tests.test_chatloop import FakeClient, ScriptedConsole
@@ -174,6 +175,21 @@ async def test_the_web_screen_adds_a_server_from_pasted_json(user: User, tmp_pat
         assert [s.config.name for s in module.statuses()] == ["demo"]
     finally:
         await module.on_shutdown()
+        set_context(None)
+
+
+async def test_the_web_screen_links_to_places_that_list_servers_and_warns_about_them(
+    user: User, tmp_path: Path
+):
+    set_context(make_context(tmp_path, FakeLemonade()))
+    register_pages()
+    try:
+        await open_section(user, "mcp")
+        await user.should_see(TRUST_WARNING)
+        for site, url in DIRECTORIES:
+            (link,) = user.find(marker=f"mcp-find-{site}").elements
+            assert link.props["href"] == url and link.props["target"] == "_blank"
+    finally:
         set_context(None)
 
 

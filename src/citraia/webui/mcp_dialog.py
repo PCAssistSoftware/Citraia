@@ -32,6 +32,18 @@ EXAMPLE = (
     '"@modelcontextprotocol/server-everything"]}}}'
 )
 
+# Sites that list MCP servers, linked to in place of a list of our own that would need keeping up to date.
+DIRECTORIES = (
+    ("github.com/mcp", "https://github.com/mcp"),
+    ("mcpservers.org", "https://mcpservers.org/"),
+    ("mcpmarket.com", "https://mcpmarket.com/"),
+)
+TRUST_WARNING = (
+    "Only add a server you trust. One added as a command is a program that runs on the computer "
+    "Citraia is on, and any server's tools can act on your behalf. Being listed on these sites does "
+    "not make a server safe."
+)
+
 
 def build_mcp(module: McpModule) -> None:
     """Draw the section into the current container (the Settings dialog puts it in a panel)."""
@@ -250,8 +262,7 @@ def build_mcp(module: McpModule) -> None:
 
     with ui.column().classes("w-full gap-2"):
         ui.label(
-            "MCP servers give the assistant extra tools: email, files, databases, calendars and more. "
-            "Only add servers you trust: their tools can act on your behalf."
+            "MCP servers give the assistant extra tools: email, files, databases, calendars and more."
         ).classes("text-caption lr-muted")
         ui.label("Lemonade's own tools").classes("text-weight-medium")
         ui.label(
@@ -264,6 +275,11 @@ def build_mcp(module: McpModule) -> None:
         )
         ui.separator()
         ui.label("Add servers").classes("text-weight-medium")
+        with ui.row().classes("items-center gap-3"):
+            ui.label("Find servers:").classes("text-caption lr-muted")
+            for site, url in DIRECTORIES:
+                ui.link(site, url, new_tab=True).classes("text-caption").mark(f"mcp-find-{site}")
+        ui.label(TRUST_WARNING).classes("text-caption lr-warn")
         ui.label(
             'Paste the JSON from the server\'s documentation (the "mcpServers" block). Example:'
         ).classes("text-caption lr-muted")

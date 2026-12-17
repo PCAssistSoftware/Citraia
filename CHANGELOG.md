@@ -2,6 +2,12 @@
 
 What changed in each version of the Python edition, newest first. Each entry is dated, and a change is added here when it is pushed.
 
+## 0.3.57 - 17-12-2026
+
+### Added
+
+- **Places to find MCP servers.** Settings > MCP servers now links to three sites that list them (github.com/mcp, mcpservers.org and mcpmarket.com), with a reminder to add only servers you trust.
+
 ## 0.3.56 - 17-12-2026
 
 ### Added
